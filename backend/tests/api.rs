@@ -5,13 +5,13 @@ use axum::{
     http::{Request, StatusCode},
     Router,
 };
-use backend::{build_router, state::AppState};
+use backend::{build_router, config::Config, state::AppState};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
 fn app() -> Router {
-    build_router(AppState::new(12345))
+    build_router(AppState::new(&Config::default(), 12345))
 }
 
 async fn send(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
@@ -26,9 +26,8 @@ async fn send(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (St
     let res = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
     let status = res.status();
     let bytes = res.into_body().collect().await.unwrap().to_bytes();
-    let value = serde_json::from_slice(&bytes).unwrap_or(Value::String(
-        String::from_utf8_lossy(&bytes).into_owned(),
-    ));
+    let value = serde_json::from_slice(&bytes)
+        .unwrap_or(Value::String(String::from_utf8_lossy(&bytes).into_owned()));
     (status, value)
 }
 
@@ -97,7 +96,10 @@ async fn amida_initial_guests_are_empty_and_result_conflicts() {
 
     let (status, r) = send(&app, "GET", "/api/amida/result", None).await;
     assert_eq!(status, StatusCode::CONFLICT);
-    assert!(r["error"].as_str().unwrap().contains("未入力の参加者があります"));
+    assert!(r["error"]
+        .as_str()
+        .unwrap()
+        .contains("未入力の参加者があります"));
 }
 
 #[tokio::test]
@@ -123,7 +125,10 @@ async fn amida_put_partial_is_saved_and_result_lists_missing() {
     let (status, r) = send(&app, "GET", "/api/amida/result", None).await;
     assert_eq!(status, StatusCode::CONFLICT);
     let last = char::from(b'A' + (n - 1) as u8);
-    assert_eq!(r["error"], json!(format!("未入力の参加者があります: C, {last}")));
+    assert_eq!(
+        r["error"],
+        json!(format!("未入力の参加者があります: C, {last}"))
+    );
 }
 
 #[tokio::test]
@@ -152,7 +157,7 @@ fn app_with_dist() -> (tempfile::TempDir, Router) {
     std::fs::write(dir.path().join("index.html"), "<html>index</html>").unwrap();
     std::fs::create_dir(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/app.js"), "console.log(1)").unwrap();
-    let app = backend::build_app(AppState::new(1), Some(dir.path()));
+    let app = backend::build_app(AppState::new(&Config::default(), 1), Some(dir.path()));
     (dir, app)
 }
 

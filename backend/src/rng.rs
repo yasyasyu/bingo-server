@@ -21,7 +21,7 @@ pub trait IRng: Send + Sync {
             slice.swap(i, j);
         }
     }
-    
+
     /// 乱数生成器の状態を初期化します
     fn reset(&mut self);
 }
@@ -108,7 +108,8 @@ impl MersenneTwister {
 
     fn twist(&mut self) {
         for i in 0..Self::N {
-            let x = (self.mt[i] & Self::UPPER_MASK) | (self.mt[(i + 1) % Self::N] & Self::LOWER_MASK);
+            let x =
+                (self.mt[i] & Self::UPPER_MASK) | (self.mt[(i + 1) % Self::N] & Self::LOWER_MASK);
             let mut x_a = x >> 1;
             if x & 1 != 0 {
                 x_a ^= Self::MATRIX_A;
@@ -120,7 +121,6 @@ impl MersenneTwister {
 }
 
 impl IRng for MersenneTwister {
-
     fn next(&mut self) -> u32 {
         if self.index >= Self::N {
             self.twist();
@@ -152,7 +152,7 @@ mod tests {
         // Test with default seed 5489
         // Expected values from standard MT19937 implementation (mt19937ar.c)
         let mut rng = MersenneTwister::new(5489);
-        
+
         assert_eq!(rng.next(), 3499211612);
         assert_eq!(rng.next(), 581869302);
         assert_eq!(rng.next(), 3890346734);

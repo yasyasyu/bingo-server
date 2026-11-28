@@ -2,7 +2,8 @@
 #   release/
 #   ├── backend.exe   ← ダブルクリックで起動 (画面と API を両方配信する)
 #   ├── dist/         ← フロントエンドのビルド結果
-#   └── prize.txt     ← 景品数 (あみだくじ)
+#   └── config.toml   ← 設定 (ポート・景品数・シード)
+#   (seeds.txt は当日に exe の隣へ置く)
 #
 # 使い方: PowerShell 7 で  ./scripts/build-release.ps1
 $ErrorActionPreference = 'Stop'
@@ -20,5 +21,16 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory $out | Out-Null
 Copy-Item "$root/backend/target/release/backend.exe" $out
 Copy-Item "$root/frontend/dist" "$out/dist" -Recurse
-if (Test-Path "$root/backend/prize.txt") { Copy-Item "$root/backend/prize.txt" $out }
+# 設定ファイル: backend/config.toml があればそれを、無ければ config.example.toml を使う
+if (Test-Path "$root/backend/config.toml") {
+    Copy-Item "$root/backend/config.toml" "$out/config.toml"
+} else {
+    $config = Get-Content "$root/backend/config.example.toml" -Raw
+    # 旧形式の prize.txt があれば、その景品数を引き継ぐ
+    if (Test-Path "$root/backend/prize.txt") {
+        $n = (Get-Content "$root/backend/prize.txt" -Raw).Trim()
+        $config = $config -replace '(?m)^prize_count = \d+', "prize_count = $n"
+    }
+    Set-Content "$out/config.toml" $config -NoNewline
+}
 Write-Host "release/ に出力しました: $out"

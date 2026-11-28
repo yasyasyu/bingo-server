@@ -1,9 +1,7 @@
+use crate::config::Config;
 use crate::domain::{AmidaGame, BingoGame};
 use crate::rng::{MersenneTwister, XorShift};
-use std::fs;
 use std::sync::{Arc, Mutex};
-
-const BINGO_MAX_NUMBER: usize = 75;
 
 /// アプリケーション全体の状態を管理する構造体
 ///
@@ -22,26 +20,19 @@ pub struct AppState {
 impl AppState {
     /// 新しいアプリケーション状態を作成します
     ///
-    /// 指定されたシード値を使用して、ビンゴとあみだくじのゲーム状態を初期化します。
-    /// あみだくじの乱数生成器は、ビンゴの乱数生成器と状態が重ならないように
-    /// シード値をシフトして初期化されます。
-    pub fn new(seed: u32) -> Self {
-        let prize_count = fs::read_to_string("prize.txt")
-            .or_else(|_| fs::read_to_string("../prize.txt"))
-            .ok()
-            .and_then(|s| {
-                eprintln!("prize count loaded: [{}]", &s.trim().to_string());
-                s.trim().parse().ok()
-            })
-            .unwrap_or(8);
-
+    /// 設定 (ビンゴの最大数・景品数) と指定されたシード値を使用して、
+    /// ビンゴとあみだくじのゲーム状態を初期化します。
+    /// ビンゴは XorShift、あみだくじは Mersenne Twister と、別の乱数生成器を使います。
+    ///
+    /// 設定値の範囲は事前に `Config::validate` でチェックしておいてください。
+    pub fn new(config: &Config, seed: u32) -> Self {
         Self {
             game: Arc::new(Mutex::new(BingoGame::new(
-                BINGO_MAX_NUMBER,
+                config.bingo.max_number,
                 Box::new(XorShift::new(seed)),
             ))),
             amida: Arc::new(Mutex::new(AmidaGame::new(
-                prize_count,
+                config.amida.prize_count,
                 Box::new(MersenneTwister::new(seed)),
             ))),
             seed,

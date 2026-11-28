@@ -1,60 +1,41 @@
-use backend::{build_app, find_dist_dir, state::AppState};
-use std::fs::File;
-use std::io::{self, BufRead};
+use backend::{build_app, config::Config, find_dist_dir, state::AppState};
 use std::net::{IpAddr, UdpSocket};
-use std::path::Path;
-
-const SEEDS_FILE_PATH:&str = "seeds.txt";
-
-/// シードファイルを読み込んでシード値を計算する
-///
-/// `seeds.txt` ファイルから数値を読み込み、それらを掛け合わせてシード値を生成します。
-/// ファイルが存在しない場合やエラーが発生した場合は 0 を返します。
-///
-/// # Arguments
-/// * `path` - シードファイルのパス
-///
-/// # Returns
-/// * `u32` - 計算されたシード値
-fn calculate_seed_from_file(path: &str) -> u32 {
-    let path = Path::new(path);
-    if !path.exists() {
-        println!("Warning: seeds.txt not found. Using default seed.");
-        return 0;
-    }
-
-    let file = match File::open(path) {
-        Ok(file) => file,
-        Err(e) => {
-            eprintln!("Error opening seeds.txt: {}", e);
-            return 0;
-        }
-    };
-
-    let mut seed: u32 = 1;
-    for line in io::BufReader::new(file).lines() {
-        if let Ok(line) = line {
-            if let Ok(num) = line.trim().parse::<u32>() {
-                // オーバーフローしてもラップアラウンドするように wrapping_mul を使用
-                seed = seed.wrapping_mul(num);
-            }
-        }
-    }
-
-    println!("Calculated seed: {}", seed);
-    seed
-}
 
 #[tokio::main]
 async fn main() {
+    // 設定の読み込みと範囲チェック
+    // 間違っていたら、理由を表示して終了します (当日に気づけるように)。
+    let loaded = Config::load().unwrap_or_else(|e| exit_with_error(&e));
+    loaded
+        .config
+        .validate()
+        .unwrap_or_else(|e| exit_with_error(&e));
+    let config = &loaded.config;
+
+    match &loaded.source {
+        Some(path) => println!("config: {}", path.display()),
+        None => println!("config: (デフォルト値)"),
+    }
+    for note in &loaded.notes {
+        println!("  {note}");
+    }
+    println!(
+        "  port = {}, bingo.max_number = {}, amida.prize_count = {}",
+        config.port, config.bingo.max_number, config.amida.prize_count
+    );
+
     // シードの計算
     // seeds.txt から数値を読み込み、それらを掛け合わせてシード値を生成します。
     // これにより、外部からシード値を制御し、再現性を確保します。
-    let seed = calculate_seed_from_file(SEEDS_FILE_PATH);
+    let seed = config.resolve_seed(&loaded.base_dir);
+    for note in &seed.notes {
+        println!("  {note}");
+    }
+    println!("Calculated seed: {}", seed.seed);
 
     // 初期状態の作成
     // アプリケーション全体で共有される状態（ビンゴ、あみだくじ）を初期化します。
-    let state = AppState::new(seed);
+    let state = AppState::new(config, seed.seed);
 
     // フロントエンド (dist) も同じサーバーから配信する
     let dist = find_dist_dir();
@@ -64,14 +45,32 @@ async fn main() {
     }
     let app = build_app(state, dist.as_deref());
 
-    let port = 3000;
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.unwrap();
+    let port = config.port;
+    let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
+        Ok(l) => l,
+        Err(e) => exit_with_error(&format!(
+            "ポート {port} で待ち受けできません ({e})。\
+             すでに backend.exe が起動していないか確認してください"
+        )),
+    };
     println!("listening on {}", listener.local_addr().unwrap());
     println!("  この PC から:       http://localhost:{port}/");
     if let Some(ip) = lan_ip() {
         println!("  同じ LAN の端末から: http://{ip}:{port}/");
     }
     axum::serve(listener, app).await.unwrap();
+}
+
+/// エラーを表示して終了する
+///
+/// Windows でダブルクリック起動した場合、すぐに終了するとウィンドウが閉じて
+/// メッセージが読めないので、Enter キーが押されるまで待ちます。
+fn exit_with_error(message: &str) -> ! {
+    eprintln!("エラー: {message}");
+    eprintln!();
+    eprintln!("Enter キーで終了します...");
+    let _ = std::io::stdin().read_line(&mut String::new());
+    std::process::exit(1);
 }
 
 /// LAN 内から見たこの PC の IP アドレスを調べる

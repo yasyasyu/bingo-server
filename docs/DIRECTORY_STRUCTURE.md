@@ -20,7 +20,8 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | パス | 説明 |
 | :--- | :--- |
 | `Cargo.toml` | 依存関係の定義ファイル (package.jsonのようなもの) |
-| `src/main.rs` | **エントリーポイント**。シードの読み込み、`dist` の検出、サーバーの起動を行います。 |
+| `src/main.rs` | **エントリーポイント**。設定・シードの読み込み、`dist` の検出、サーバーの起動を行います。 |
+| `src/config.rs` | **設定**。`config.toml` の読み込み、値の範囲チェック、シードの計算を行います。 |
 | `src/lib.rs` | **ルーティング**。`/api` の API と、`dist` の静的ファイル配信を組み立てます（`build_router`, `build_app`）。 |
 | `src/error.rs` | **エラー**。API のエラー (`ApiError`) を `{ "error": ... }` とステータスコードに変換します。 |
 | `tests/api.rs` | API 全体のテスト（`Router` に直接リクエストを送る）。 |
@@ -28,8 +29,9 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | `src/state.rs` | **状態管理**。アプリケーション全体で共有する状態 (`AppState`) を定義し、スレッドセーフに管理します。 |
 | `src/handlers.rs` | **インターフェース層**。HTTPリクエストを受け取り、ドメインロジックを実行してJSONレスポンスを返します。 |
 | `src/rng.rs` | **乱数生成**。乱数生成トレイト (`IRng`) と XorShift アルゴリズムの実装。 |
+| `config.example.toml` | 設定ファイルのサンプル。`config.toml` にコピーして使います。 |
+| `config.toml` | 設定ファイル（Git管理外）。 |
 | `seeds.txt` | 乱数シード設定ファイル（Git管理外）。 |
-| `seeds.sample.txt` | 乱数シード設定のサンプルファイル。 |
 
 ## 📂 フロントエンド (`frontend/`)
 

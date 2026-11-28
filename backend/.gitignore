@@ -1,3 +1,5 @@
 /target
 seeds.txt
 *.exe
+config.toml
+prize.txt

@@ -19,16 +19,22 @@
 release/
 ├── backend.exe   ← ダブルクリックで起動
 ├── dist/         ← フロントエンド (画面) のファイル
-└── prize.txt     ← あみだくじの景品数
+└── config.toml   ← 設定 (ポート・景品数・シード)
 ```
 
 ## 2. 配置と起動 (当日の PC での作業)
 
 1.  **コピー**: `release` フォルダを、当日の PC の好きな場所（例: デスクトップ）にコピーします。
-2.  **設定ファイル**: 必要に応じて、`seeds.txt`（乱数のシード）を `backend.exe` と同じフォルダに置きます。
+2.  **設定ファイル**:
+    *   `config.toml` で景品数などを確認・変更します（`backend/config.toml` があればそれが、無ければ `config.example.toml` の内容がコピーされています）。
+    *   必要に応じて、`seeds.txt`（乱数のシード）を `backend.exe` と同じフォルダに置きます。
+    *   ショートカットから起動しても、設定ファイルは **exe と同じフォルダ**から読み込まれます。
 3.  **起動**: `backend.exe` をダブルクリックします。次のように表示されれば起動成功です。ウィンドウは開いたままにしてください。
 
     ```text
+    config: C:\...\release\config.toml
+      port = 3000, bingo.max_number = 75, amida.prize_count = 8
+    Calculated seed: 123456
     serving frontend from C:\...\release\dist
     listening on 0.0.0.0:3000
       この PC から:       http://localhost:3000/
@@ -53,7 +59,7 @@ release/
     │     ├─ /api/...  → API
     │     └─ それ以外  → dist/ の画面 (どの URL でも index.html を返す)
     ├── dist/
-    ├── prize.txt
+    ├── config.toml
     └── seeds.txt    (任意)
 
 [同じ LAN の端末] ── http://<PC の IP>:3000/ ──▶ backend.exe

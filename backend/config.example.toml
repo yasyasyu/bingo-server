@@ -1,0 +1,24 @@
+# Christmas Bingo System の設定ファイル
+#
+# このファイルを config.toml という名前でコピーして使います。
+# backend.exe は config.toml を「exe と同じフォルダ → カレントディレクトリ」の順に探します。
+# どの項目も省略でき、省略した項目はここに書いてある値 (デフォルト値) になります。
+# 変更したら backend.exe を再起動してください。
+
+# 待ち受けるポート番号
+port = 3000
+
+[bingo]
+# ビンゴの最大数 (1〜max_number の数字を抽選する)。1〜255
+max_number = 75
+
+[amida]
+# あみだくじの景品数 (参加者数)。2〜26 (ラベルは A〜Z)
+prize_count = 8
+
+[seed]
+# シードを決めるファイル。各行の数値を掛け合わせる
+# 相対パスは config.toml のあるフォルダから探す
+file = "seeds.txt"
+# シードを直接指定したい場合はこちら (file より優先する)
+# value = 12345

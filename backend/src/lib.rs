@@ -3,6 +3,7 @@
 //! `main.rs` は起動処理だけを行い、ルーティングやロジックはこのクレートに置きます。
 //! (ハンドラを `Router` ごとテストできるようにするため)
 
+pub mod config;
 pub mod domain;
 pub mod error;
 pub mod handlers;

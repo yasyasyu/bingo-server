@@ -1,0 +1,466 @@
+//! 設定ファイル (`config.toml`) の読み込み
+//!
+//! ```toml
+//! port = 3000
+//!
+//! [bingo]
+//! max_number = 75
+//!
+//! [amida]
+//! prize_count = 8
+//!
+//! [seed]
+//! file = "seeds.txt"
+//! # value = 12345
+//! ```
+//!
+//! どの項目も省略でき、省略した項目はデフォルト値になります。
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+/// 設定ファイルの名前
+pub const CONFIG_FILE_NAME: &str = "config.toml";
+
+/// 旧形式の景品数ファイル (config.toml が無いときだけ読む)
+const LEGACY_PRIZE_FILE_NAME: &str = "prize.txt";
+
+/// 景品数 (あみだくじ) として使える範囲。縦線が2本以上必要で、ラベルは A〜Z
+pub const PRIZE_COUNT_RANGE: std::ops::RangeInclusive<usize> = 2..=26;
+
+/// ビンゴの最大数として使える範囲 (u8 で表せる範囲)
+pub const MAX_NUMBER_RANGE: std::ops::RangeInclusive<usize> = 1..=255;
+
+/// アプリケーションの設定
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    /// 待ち受けるポート番号
+    pub port: u16,
+    pub bingo: BingoConfig,
+    pub amida: AmidaConfig,
+    pub seed: SeedConfig,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BingoConfig {
+    /// ビンゴの最大数 (1〜max_number の数字を抽選する)
+    pub max_number: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AmidaConfig {
+    /// あみだくじの景品数 (参加者数)
+    pub prize_count: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SeedConfig {
+    /// シードを決めるファイル。各行の数値を掛け合わせる。
+    /// 相対パスは config.toml のあるフォルダ (無ければ exe のフォルダ) から探す
+    pub file: Option<PathBuf>,
+    /// シードを直接指定する場合の値 (指定すると file より優先する)
+    pub value: Option<u32>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            port: 3000,
+            bingo: BingoConfig::default(),
+            amida: AmidaConfig::default(),
+            seed: SeedConfig::default(),
+        }
+    }
+}
+
+impl Default for BingoConfig {
+    fn default() -> Self {
+        Self { max_number: 75 }
+    }
+}
+
+impl Default for AmidaConfig {
+    fn default() -> Self {
+        Self { prize_count: 8 }
+    }
+}
+
+impl Default for SeedConfig {
+    fn default() -> Self {
+        Self {
+            file: Some(PathBuf::from("seeds.txt")),
+            value: None,
+        }
+    }
+}
+
+/// 読み込んだ設定と、どこから読んだかの情報
+#[derive(Debug, Clone)]
+pub struct LoadedConfig {
+    pub config: Config,
+    /// 読み込んだ config.toml のパス (見つからなかった場合は None)
+    pub source: Option<PathBuf>,
+    /// 相対パスの基準になるフォルダ
+    pub base_dir: PathBuf,
+    /// 起動時にログへ出すメッセージ (警告など)
+    pub notes: Vec<String>,
+}
+
+/// シードの計算結果
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeedResult {
+    pub seed: u32,
+    /// 起動時にログへ出すメッセージ (警告など)
+    pub notes: Vec<String>,
+}
+
+/// exe のあるフォルダ
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+}
+
+impl Config {
+    /// TOML の文字列から設定を作る
+    pub fn from_toml(s: &str) -> Result<Self, String> {
+        toml::from_str(s).map_err(|e| e.to_string())
+    }
+
+    /// config.toml を exe の隣 → カレントディレクトリ の順に探して読み込む
+    ///
+    /// 見つからなければデフォルト値を使います。
+    /// その場合でも、旧形式の `prize.txt` があれば景品数はそこから読みます。
+    /// 環境変数 `BINGO_PORT` があれば、ポート番号はそれで上書きします。
+    pub fn load() -> Result<LoadedConfig, String> {
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let exe_dir = exe_dir();
+        let mut dirs: Vec<PathBuf> = exe_dir.iter().cloned().collect();
+        dirs.push(cwd.clone());
+        let mut loaded = Self::load_from_dirs(&dirs, exe_dir.unwrap_or(cwd))?;
+
+        if let Ok(port) = std::env::var("BINGO_PORT") {
+            let port = port
+                .trim()
+                .parse()
+                .map_err(|_| format!("環境変数 BINGO_PORT の値が正しくありません: {port}"))?;
+            loaded.config.port = port;
+            loaded.notes.push(format!(
+                "環境変数 BINGO_PORT でポートを {port} に上書きしました"
+            ));
+        }
+        Ok(loaded)
+    }
+
+    /// 指定したフォルダの順に config.toml を探して読み込む
+    ///
+    /// `default_base` は config.toml が見つからなかったときの基準フォルダです。
+    pub fn load_from_dirs(dirs: &[PathBuf], default_base: PathBuf) -> Result<LoadedConfig, String> {
+        if let Some(path) = dirs
+            .iter()
+            .map(|d| d.join(CONFIG_FILE_NAME))
+            .find(|p| p.is_file())
+        {
+            let text = std::fs::read_to_string(&path)
+                .map_err(|e| format!("{} を読み込めません: {e}", path.display()))?;
+            let config = Self::from_toml(&text)
+                .map_err(|e| format!("{} の書き方が正しくありません:\n{e}", path.display()))?;
+            let base_dir = path.parent().map(Path::to_path_buf).unwrap_or(default_base);
+            return Ok(LoadedConfig {
+                config,
+                source: Some(path),
+                base_dir,
+                notes: Vec::new(),
+            });
+        }
+
+        let mut config = Self::default();
+        let mut notes = vec![format!(
+            "{CONFIG_FILE_NAME} が見つからないため、デフォルトの設定を使います"
+        )];
+
+        // 旧形式の prize.txt (以前は カレントディレクトリ → ../ の順に読んでいた)
+        let mut legacy_dirs: Vec<PathBuf> = dirs.to_vec();
+        legacy_dirs.extend(dirs.last().and_then(|d| d.parent()).map(Path::to_path_buf));
+        if let Some(path) = legacy_dirs
+            .iter()
+            .map(|d| d.join(LEGACY_PRIZE_FILE_NAME))
+            .find(|p| p.is_file())
+        {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            match text.trim().parse() {
+                Ok(n) => {
+                    config.amida.prize_count = n;
+                    notes.push(format!(
+                        "旧形式の {} から景品数 {n} を読み込みました ({CONFIG_FILE_NAME} への移行をおすすめします)",
+                        path.display()
+                    ));
+                }
+                Err(_) => notes.push(format!(
+                    "警告: {} の内容を数値として読めません: [{}]",
+                    path.display(),
+                    text.trim()
+                )),
+            }
+        }
+
+        Ok(LoadedConfig {
+            config,
+            source: None,
+            base_dir: default_base,
+            notes,
+        })
+    }
+
+    /// 値の範囲をチェックする
+    pub fn validate(&self) -> Result<(), String> {
+        let mut errors = Vec::new();
+        if !PRIZE_COUNT_RANGE.contains(&self.amida.prize_count) {
+            errors.push(format!(
+                "amida.prize_count は {}〜{} の範囲で指定してください (今の値: {})",
+                PRIZE_COUNT_RANGE.start(),
+                PRIZE_COUNT_RANGE.end(),
+                self.amida.prize_count
+            ));
+        }
+        if !MAX_NUMBER_RANGE.contains(&self.bingo.max_number) {
+            errors.push(format!(
+                "bingo.max_number は {}〜{} の範囲で指定してください (今の値: {})",
+                MAX_NUMBER_RANGE.start(),
+                MAX_NUMBER_RANGE.end(),
+                self.bingo.max_number
+            ));
+        }
+        if self.port == 0 {
+            errors.push("port は 1〜65535 の範囲で指定してください (今の値: 0)".to_string());
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors.join("\n"))
+        }
+    }
+
+    /// シード値を決める
+    ///
+    /// `seed.value` があればそれを使い、無ければ `seed.file` の各行の数値を掛け合わせます。
+    /// ファイルが無い場合は 0 (乱数生成器のデフォルトのシード) になります。
+    pub fn resolve_seed(&self, base_dir: &Path) -> SeedResult {
+        if let Some(value) = self.seed.value {
+            return SeedResult {
+                seed: value,
+                notes: vec![format!("seed.value の値 {value} をシードに使います")],
+            };
+        }
+        let Some(file) = &self.seed.file else {
+            return SeedResult {
+                seed: 0,
+                notes: vec!["シードの指定が無いため、デフォルトのシードを使います".to_string()],
+            };
+        };
+
+        let candidates = [base_dir.join(file), file.clone()];
+        let Some(path) = candidates.iter().find(|p| p.is_file()) else {
+            return SeedResult {
+                seed: 0,
+                notes: vec![format!(
+                    "警告: {} が見つからないため、デフォルトのシードを使います",
+                    file.display()
+                )],
+            };
+        };
+        match std::fs::read_to_string(path) {
+            Ok(text) => {
+                let mut result = seed_from_str(&text);
+                result
+                    .notes
+                    .insert(0, format!("{} からシードを計算しました", path.display()));
+                result
+            }
+            Err(e) => SeedResult {
+                seed: 0,
+                notes: vec![format!(
+                    "警告: {} を読み込めません ({e})。デフォルトのシードを使います",
+                    path.display()
+                )],
+            },
+        }
+    }
+}
+
+/// シードファイルの中身からシードを計算する
+///
+/// 各行の数値を掛け合わせます (オーバーフローしてもラップアラウンドする)。
+/// 数値として読めない行は飛ばし、警告を出します。
+pub fn seed_from_str(text: &str) -> SeedResult {
+    let mut seed: u32 = 1;
+    let mut notes = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        match line.parse::<u32>() {
+            Ok(num) => seed = seed.wrapping_mul(num),
+            Err(_) => notes.push(format!(
+                "警告: シードファイルの {} 行目は数値として読めないため飛ばしました: [{line}]",
+                i + 1
+            )),
+        }
+    }
+    if seed == 0 {
+        notes.push(
+            "警告: 掛け算の結果が 0 になったため、デフォルトのシードを使います (0 の行がないか確認してください)"
+                .to_string(),
+        );
+    }
+    SeedResult { seed, notes }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_values() {
+        let c = Config::default();
+        assert_eq!(c.port, 3000);
+        assert_eq!(c.bingo.max_number, 75);
+        assert_eq!(c.amida.prize_count, 8);
+        assert_eq!(c.seed.file, Some(PathBuf::from("seeds.txt")));
+        assert_eq!(c.seed.value, None);
+        assert!(c.validate().is_ok());
+    }
+
+    #[test]
+    fn empty_toml_is_default() {
+        assert_eq!(Config::from_toml("").unwrap(), Config::default());
+    }
+
+    #[test]
+    fn partial_toml_keeps_other_defaults() {
+        let c = Config::from_toml("[amida]\nprize_count = 11\n").unwrap();
+        assert_eq!(c.amida.prize_count, 11);
+        assert_eq!(c.port, 3000);
+        assert_eq!(c.bingo.max_number, 75);
+    }
+
+    #[test]
+    fn example_file_is_valid() {
+        let text = include_str!("../config.example.toml");
+        let c = Config::from_toml(text).unwrap();
+        assert_eq!(c, Config::default());
+    }
+
+    #[test]
+    fn unknown_key_is_error() {
+        assert!(Config::from_toml("[amida]\nprize = 3\n").is_err());
+    }
+
+    #[test]
+    fn validate_ranges() {
+        let mut c = Config::default();
+        for ok in [2, 26] {
+            c.amida.prize_count = ok;
+            assert!(c.validate().is_ok(), "{ok}");
+        }
+        for ng in [0, 1, 27, 256] {
+            c.amida.prize_count = ng;
+            assert!(c.validate().is_err(), "{ng}");
+        }
+        c.amida.prize_count = 8;
+        for ok in [1, 75, 255] {
+            c.bingo.max_number = ok;
+            assert!(c.validate().is_ok(), "{ok}");
+        }
+        for ng in [0, 256] {
+            c.bingo.max_number = ng;
+            assert!(c.validate().is_err(), "{ng}");
+        }
+    }
+
+    #[test]
+    fn seed_is_product_of_lines() {
+        let r = seed_from_str("123\n456\n\n789\n");
+        assert_eq!(r.seed, 123u32.wrapping_mul(456).wrapping_mul(789));
+        assert!(r.notes.is_empty());
+    }
+
+    #[test]
+    fn seed_skips_invalid_lines_with_warning() {
+        let r = seed_from_str("10\nabc\n3\n");
+        assert_eq!(r.seed, 30);
+        assert_eq!(r.notes.len(), 1);
+        assert!(r.notes[0].contains("2 行目"));
+    }
+
+    #[test]
+    fn seed_zero_line_warns() {
+        let r = seed_from_str("10\n0\n");
+        assert_eq!(r.seed, 0);
+        assert!(r.notes.iter().any(|n| n.contains("0 になった")));
+    }
+
+    #[test]
+    fn seed_value_has_priority() {
+        let mut c = Config::default();
+        c.seed.value = Some(42);
+        assert_eq!(c.resolve_seed(Path::new(".")).seed, 42);
+    }
+
+    #[test]
+    fn seed_file_relative_to_base_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("seeds.txt"), "6\n7\n").unwrap();
+        let r = Config::default().resolve_seed(dir.path());
+        assert_eq!(r.seed, 42);
+    }
+
+    #[test]
+    fn missing_seed_file_is_zero() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = Config::default();
+        c.seed.file = Some(PathBuf::from("no-such-seeds-file.txt"));
+        let r = c.resolve_seed(dir.path());
+        assert_eq!(r.seed, 0);
+        assert!(r.notes[0].contains("見つからない"));
+    }
+
+    #[test]
+    fn load_prefers_first_dir() {
+        let a = tempfile::tempdir().unwrap();
+        let b = tempfile::tempdir().unwrap();
+        std::fs::write(a.path().join(CONFIG_FILE_NAME), "port = 4000\n").unwrap();
+        std::fs::write(b.path().join(CONFIG_FILE_NAME), "port = 5000\n").unwrap();
+        let loaded = Config::load_from_dirs(
+            &[a.path().to_path_buf(), b.path().to_path_buf()],
+            PathBuf::from("."),
+        )
+        .unwrap();
+        assert_eq!(loaded.config.port, 4000);
+        assert_eq!(loaded.base_dir, a.path());
+    }
+
+    #[test]
+    fn load_without_config_uses_legacy_prize_txt() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("prize.txt"), "11\n").unwrap();
+        let loaded =
+            Config::load_from_dirs(&[dir.path().to_path_buf()], dir.path().to_path_buf()).unwrap();
+        assert!(loaded.source.is_none());
+        assert_eq!(loaded.config.amida.prize_count, 11);
+    }
+
+    #[test]
+    fn load_reports_broken_toml() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(CONFIG_FILE_NAME), "port = \"abc\"\n").unwrap();
+        let err =
+            Config::load_from_dirs(&[dir.path().to_path_buf()], PathBuf::from(".")).unwrap_err();
+        assert!(err.contains("書き方が正しくありません"));
+    }
+}
