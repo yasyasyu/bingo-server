@@ -30,13 +30,19 @@ export function useBingoGame() {
 
     const spin = async () => {
         if (isSpinning.value) return
-
-        await resumeAudioContext()
-
+        // await の前にロックして、連続クリックで二重に抽選されないようにする
         isSpinning.value = true
 
-        // バックエンドから数字取得
-        const data = await bingoApi.fetchNextNumber()
+        let data: Awaited<ReturnType<typeof bingoApi.fetchNextNumber>>
+        try {
+            await resumeAudioContext()
+            // バックエンドから数字取得
+            data = await bingoApi.fetchNextNumber()
+        } catch (e) {
+            // 演出中は isSpinning を true のままにするので、エラーのときだけ戻す
+            isSpinning.value = false
+            throw e
+        }
 
         if (!data) {
             isSpinning.value = false

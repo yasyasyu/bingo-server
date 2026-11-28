@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useBingoGame } from './useBingoGame'
 import { bingoApi } from '../services/bingoApi'
 
@@ -28,6 +28,11 @@ describe('useBingoGame', () => {
         vi.clearAllMocks()
     })
 
+    afterEach(() => {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+    })
+
     it('初期状態が正しいこと', () => {
         const { currentNumber, displayText, history, isSpinning } = useBingoGame()
 
@@ -38,12 +43,12 @@ describe('useBingoGame', () => {
     })
 
     it('spinを実行するとAPIから数字を取得して状態が更新されること', async () => {
-        // requestAnimationFrame と setTimeout のモックが必要だが、
-        // 今回はアニメーション完了後の状態をテストするのは難しい（非同期ループがあるため）。
-        // なので、API呼び出しとフラグの変化を中心にテストする。
-
         // タイマーをモックして時間を進められるようにする
         vi.useFakeTimers()
+        // requestAnimationFrame はフェイクタイマーで進められるように、spin() の前に差し替える
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+            return setTimeout(() => cb(Date.now()), 16)
+        })
 
         const mockData = {
             number: 42,
@@ -59,34 +64,37 @@ describe('useBingoGame', () => {
         spin()
 
         expect(isSpinning.value).toBe(true)
-        expect(bingoApi.fetchNextNumber).toHaveBeenCalled()
 
-        // アニメーション時間を進める (3秒 + α)
-        await vi.advanceTimersByTimeAsync(4000)
+        // 演出 (5秒) + 停止前の待ち時間を進める
+        await vi.advanceTimersByTimeAsync(6000)
 
-        // アニメーションループを完了させるために少し待つ必要があるかもしれないが、
-        // useBingoGameの実装では再帰的にsetTimeoutしているので、advanceTimersByTimeで進むはず。
-
-        // 注意: useBingoGameのアニメーションロジックは requestAnimationFrame を使っている。
-        // jsdom環境では requestAnimationFrame はシミュレートされるが、
-        // vi.advanceTimersByTime との兼ね合いが難しい場合がある。
-        // ここでは簡易的に、APIが呼ばれたことと、開始直後の状態を確認するにとどめるのが安全かもしれないが、
-        // 完了まで確認したい。
-
-        // requestAnimationFrameのモック
-        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-            return setTimeout(() => cb(Date.now()), 16)
-        })
-
-        // もう一度時間を進める
-        await vi.advanceTimersByTimeAsync(5000)
-
+        expect(bingoApi.fetchNextNumber).toHaveBeenCalledTimes(1)
         expect(isSpinning.value).toBe(false)
         expect(currentNumber.value).toBe(42)
         expect(displayText.value).toBe(42)
         expect(history.value).toEqual([1, 2, 42])
+    })
 
-        vi.useRealTimers()
+    it('spinを連続で呼んでも抽選は1回だけ行われること', async () => {
+        vi.useFakeTimers()
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+            return setTimeout(() => cb(Date.now()), 16)
+        })
+        vi.mocked(bingoApi.fetchNextNumber).mockResolvedValue({
+            number: 7,
+            history: [7],
+            message: 'Success',
+            seed: 1,
+        })
+
+        const { spin, isSpinning } = useBingoGame()
+        spin()
+        spin()
+
+        await vi.advanceTimersByTimeAsync(6000)
+
+        expect(bingoApi.fetchNextNumber).toHaveBeenCalledTimes(1)
+        expect(isSpinning.value).toBe(false)
     })
 
     it('resetGameを実行すると状態が初期化されること', async () => {
