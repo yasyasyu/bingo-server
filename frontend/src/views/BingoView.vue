@@ -17,7 +17,7 @@ const {
     isSoundEnabled
 } = useBingoGame()
 
-const { items, fetchAmida, setupAmida } = useAmida()
+const { items, prizeCount, fetchAmida, setupAmida } = useAmida()
 const showAmidaSettings = ref(false)
 
 onMounted(() => {
@@ -43,7 +43,7 @@ const getLabel = (index: number) => String.fromCharCode(65 + index)
         <div class="main-section">
             <!-- Left Panel (A-D) -->
             <div class="side-panel left" v-if="showAmidaSettings">
-                <div v-for="i in 4" :key="i - 1" class="amida-item">
+                <div v-for="i in Math.floor((prizeCount + 1)/2)" :key="i - 1" class="amida-item">
                     <label>{{ getLabel(i - 1) }}</label>
                     <input :value="items[i - 1]"
                         @change="(e) => updateItem(i - 1, (e.target as HTMLInputElement).value)"
@@ -58,10 +58,10 @@ const getLabel = (index: number) => String.fromCharCode(65 + index)
 
             <!-- Right Panel (E-H) -->
             <div class="side-panel right" v-if="showAmidaSettings">
-                <div v-for="i in 4" :key="i + 3" class="amida-item">
-                    <label>{{ getLabel(i + 3) }}</label>
-                    <input :value="items[i + 3]"
-                        @change="(e) => updateItem(i + 3, (e.target as HTMLInputElement).value)"
+                <div v-for="i in Math.floor((prizeCount)/2)" :key="i + ((prizeCount)/2)" class="amida-item">
+                    <label>{{ getLabel(i + (Math.floor((prizeCount)/2))) }}</label>
+                    <input :value="items[i + (Math.floor((prizeCount)/ 2))]"
+                        @change="(e) => updateItem(i + (Math.floor((prizeCount)/ 2)), (e.target as HTMLInputElement).value)"
                         placeholder="Name..." />
                 </div>
             </div>
