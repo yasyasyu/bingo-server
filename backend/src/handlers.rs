@@ -1,3 +1,4 @@
+use crate::config::EffectsConfig;
 use crate::domain::AmidaPair;
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -59,6 +60,22 @@ pub struct AmidaResultResponse {
     pub pairs: Vec<AmidaPair>,
     /// 使用されているシード値
     pub seed: u32,
+}
+
+/// 画面に渡す設定
+#[derive(Serialize)]
+pub struct ClientConfigResponse {
+    /// 演出の速さ
+    pub effects: EffectsConfig,
+}
+
+/// 画面に渡す設定を取得する `GET /api/config`
+///
+/// 演出の速さなど、config.toml で調整できる画面側の設定を返します。
+pub async fn get_config(State(state): State<AppState>) -> Json<ClientConfigResponse> {
+    Json(ClientConfigResponse {
+        effects: state.effects.clone(),
+    })
 }
 
 /// 疎通確認 `GET /api/health`

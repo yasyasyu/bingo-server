@@ -17,7 +17,8 @@ use axum::{
     Json, Router,
 };
 use handlers::{
-    draw, get_amida, get_amida_result, get_bingo, health, put_amida, put_guest, reset_game,
+    draw, get_amida, get_amida_result, get_bingo, get_config, health, put_amida, put_guest,
+    reset_game,
 };
 use serde_json::json;
 use state::AppState;
@@ -28,6 +29,7 @@ use tower_http::services::{ServeDir, ServeFile};
 ///
 /// API はすべて `/api` の下に置きます (フロントの画面の URL と衝突しないようにするため)。
 /// - `GET  /api/health`: 疎通確認
+/// - `GET  /api/config`: 画面に渡す設定 (演出の速さ)
 /// - `GET  /api/bingo`: ビンゴの現在の状態 (履歴・シード)
 /// - `POST /api/bingo/draw`: ビンゴの次の数字を引く
 /// - `POST /api/bingo/reset`: ビンゴをリセットする
@@ -37,6 +39,7 @@ use tower_http::services::{ServeDir, ServeFile};
 pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
         .route("/health", get(health))
+        .route("/config", get(get_config))
         .route("/bingo", get(get_bingo))
         .route("/bingo/draw", post(draw))
         .route("/bingo/reset", post(reset_game))

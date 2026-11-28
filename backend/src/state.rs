@@ -1,4 +1,4 @@
-use crate::config::Config;
+use crate::config::{Config, EffectsConfig};
 use crate::domain::{AmidaGame, BingoGame};
 use crate::persistence::{
     self, AmidaSnapshot, BingoSnapshot, Loaded, AMIDA_FILE_NAME, BINGO_FILE_NAME, SNAPSHOT_VERSION,
@@ -21,6 +21,8 @@ pub struct AppState {
     pub seed: u32,
     /// 状態を保存するフォルダ (None なら保存しない)
     pub data_dir: Option<Arc<PathBuf>>,
+    /// 演出の速さ (画面に渡す)
+    pub effects: EffectsConfig,
 }
 
 fn new_bingo(config: &Config, seed: u32) -> BingoGame {
@@ -48,6 +50,7 @@ impl AppState {
             amida: Arc::new(Mutex::new(new_amida(config, seed))),
             seed,
             data_dir: None,
+            effects: config.effects.clone(),
         }
     }
 
@@ -145,6 +148,7 @@ impl AppState {
             amida: Arc::new(Mutex::new(amida)),
             seed,
             data_dir: Some(Arc::new(data_dir)),
+            effects: config.effects.clone(),
         };
         (state, notes)
     }

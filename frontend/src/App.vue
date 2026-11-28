@@ -3,9 +3,12 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import SnowEffect from './components/SnowEffect.vue'
 import NoticeToast from './components/NoticeToast.vue'
 import { useConnection } from './composables/useConnection'
+import { loadEffectsConfig } from './composables/useEffectsConfig'
 
 // サーバーとの接続を 10 秒ごとに確認し、切れていたらナビゲーションバーに表示する
 const { isConnected } = useConnection()
+// 演出の速さ (config.toml の [effects]) を読み込む
+loadEffectsConfig()
 const route = useRoute()
 </script>
 

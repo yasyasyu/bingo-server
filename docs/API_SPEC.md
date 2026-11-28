@@ -11,6 +11,7 @@
 | Method | URL | 説明 |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | 疎通確認 |
+| `GET` | `/api/config` | 画面に渡す設定（演出の速さ）を取得 |
 | `GET` | `/api/bingo` | ビンゴの今の状態(履歴・シード)を取得 |
 | `POST` | `/api/bingo/draw` | 次の番号を引く |
 | `POST` | `/api/bingo/reset` | ビンゴをリセット |
@@ -45,6 +46,26 @@
 ```bash
 curl http://localhost:3000/api/health
 ```
+
+---
+
+### 画面に渡す設定 `GET /api/config`
+
+`config.toml` の `[effects]`（演出の速さ）を返します。画面は起動時に1回だけ読み込みます。
+
+```json
+{
+  "effects": {
+    "bingo_spin_ms": 3000,
+    "amida_step_ms": 60
+  }
+}
+```
+
+| フィールド | 型 | 説明 |
+| :--- | :--- | :--- |
+| `effects.bingo_spin_ms` | `integer` | ビンゴで数字が回る演出の長さ（ミリ秒） |
+| `effects.amida_step_ms` | `integer` | あみだくじの線を1区間伸ばす時間（ミリ秒） |
 
 ---
 

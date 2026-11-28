@@ -318,3 +318,14 @@ async fn put_single_guest_out_of_range_is_bad_request() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(r["error"].as_str().unwrap().contains("範囲外"));
 }
+
+#[tokio::test]
+async fn config_returns_effects() {
+    let mut config = Config::default();
+    config.effects.bingo_spin_ms = 1234;
+    let app = build_router(AppState::new(&config, 1));
+    let (status, r) = send(&app, "GET", "/api/config", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(r["effects"]["bingo_spin_ms"], json!(1234));
+    assert_eq!(r["effects"]["amida_step_ms"], json!(60));
+}

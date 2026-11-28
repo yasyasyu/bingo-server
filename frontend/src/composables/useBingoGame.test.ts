@@ -3,6 +3,7 @@ import { useBingoGame } from './useBingoGame'
 import { bingoApi } from '../services/bingoApi'
 import { ApiError } from '../services/http'
 import { useNotice } from './useNotice'
+import { useEffectsConfig } from './useEffectsConfig'
 
 // モックの定義
 vi.mock('../services/bingoApi', () => ({
@@ -74,6 +75,24 @@ describe('useBingoGame', () => {
         expect(currentNumber.value).toBe(42)
         expect(displayText.value).toBe(42)
         expect(history.value).toEqual([1, 2, 42])
+    })
+
+    it('演出の長さは設定 (bingoSpinMs) に従うこと', async () => {
+        vi.useFakeTimers()
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+            return setTimeout(() => cb(Date.now()), 16)
+        })
+        vi.mocked(bingoApi.draw).mockResolvedValue({ number: 5, history: [5], seed: 1 })
+        const { bingoSpinMs } = useEffectsConfig()
+        bingoSpinMs.value = 1000
+
+        const { spin, isSpinning } = useBingoGame()
+        spin()
+        await vi.advanceTimersByTimeAsync(800)
+        expect(isSpinning.value).toBe(true)
+        await vi.advanceTimersByTimeAsync(800)
+        expect(isSpinning.value).toBe(false)
+        bingoSpinMs.value = 3000
     })
 
     it('spinを連続で呼んでも抽選は1回だけ行われること', async () => {

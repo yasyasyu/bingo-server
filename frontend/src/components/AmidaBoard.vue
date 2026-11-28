@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue'
 import type { HorizontalLine } from '../composables/useAmidaGame'
 import { amidaLevelCount, fitNameFontSize } from '../utils/amida'
 import { useDrumRoll } from '../composables/useDrumRoll'
+import { useEffectsConfig } from '../composables/useEffectsConfig'
 
 const props = defineProps<{
     horizontalLines: HorizontalLine[]
@@ -21,6 +22,8 @@ const usedStartIndices = ref<Set<number>>(new Set())
 const isSoundEnabled = ref(true)
 
 const { play: playDrum, stop: stopDrum, playCymbal } = useDrumRoll()
+// 線を1区間伸ばす時間は config.toml の effects.amida_step_ms で調整する
+const { amidaStepMs } = useEffectsConfig()
 
 watch(isSoundEnabled, (enabled) => {
     if (!enabled) {
@@ -243,7 +246,7 @@ const startAnimation = async (startIndex: number) => {
 
 const animateLine = (ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, color: string, lineWidth: number): Promise<void> => {
     return new Promise(resolve => {
-        const duration = 100 // ms per segment
+        const duration = amidaStepMs.value // ms per segment
         const startTime = performance.now()
 
         const animate = (time: number) => {

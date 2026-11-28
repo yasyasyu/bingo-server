@@ -16,7 +16,7 @@
 //!
 //! どの項目も省略でき、省略した項目はデフォルト値になります。
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// 設定ファイルの名前
@@ -31,6 +31,12 @@ pub const PRIZE_COUNT_RANGE: std::ops::RangeInclusive<usize> = 2..=26;
 /// ビンゴの最大数として使える範囲 (u8 で表せる範囲)
 pub const MAX_NUMBER_RANGE: std::ops::RangeInclusive<usize> = 1..=255;
 
+/// ビンゴの演出時間 (ミリ秒) として使える範囲
+pub const BINGO_SPIN_MS_RANGE: std::ops::RangeInclusive<u32> = 500..=20_000;
+
+/// あみだくじの線を1区間伸ばす時間 (ミリ秒) として使える範囲
+pub const AMIDA_STEP_MS_RANGE: std::ops::RangeInclusive<u32> = 10..=1_000;
+
 /// アプリケーションの設定
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -40,6 +46,7 @@ pub struct Config {
     pub bingo: BingoConfig,
     pub amida: AmidaConfig,
     pub seed: SeedConfig,
+    pub effects: EffectsConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -47,6 +54,26 @@ pub struct Config {
 pub struct BingoConfig {
     /// ビンゴの最大数 (1〜max_number の数字を抽選する)
     pub max_number: usize,
+}
+
+/// 演出の速さ (画面に渡す)
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EffectsConfig {
+    /// ビンゴで数字が回る演出の長さ (ミリ秒)。短いほど速い
+    pub bingo_spin_ms: u32,
+    /// あみだくじの線を1区間伸ばす時間 (ミリ秒)。短いほど速い
+    /// (1本あたりの時間は、およそ 段数 × 2〜3 区間 × この値)
+    pub amida_step_ms: u32,
+}
+
+impl Default for EffectsConfig {
+    fn default() -> Self {
+        Self {
+            bingo_spin_ms: 3000,
+            amida_step_ms: 60,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -73,6 +100,7 @@ impl Default for Config {
             bingo: BingoConfig::default(),
             amida: AmidaConfig::default(),
             seed: SeedConfig::default(),
+            effects: EffectsConfig::default(),
         }
     }
 }
@@ -235,6 +263,22 @@ impl Config {
                 self.bingo.max_number
             ));
         }
+        if !BINGO_SPIN_MS_RANGE.contains(&self.effects.bingo_spin_ms) {
+            errors.push(format!(
+                "effects.bingo_spin_ms は {}〜{} の範囲で指定してください (今の値: {})",
+                BINGO_SPIN_MS_RANGE.start(),
+                BINGO_SPIN_MS_RANGE.end(),
+                self.effects.bingo_spin_ms
+            ));
+        }
+        if !AMIDA_STEP_MS_RANGE.contains(&self.effects.amida_step_ms) {
+            errors.push(format!(
+                "effects.amida_step_ms は {}〜{} の範囲で指定してください (今の値: {})",
+                AMIDA_STEP_MS_RANGE.start(),
+                AMIDA_STEP_MS_RANGE.end(),
+                self.effects.amida_step_ms
+            ));
+        }
         if self.port == 0 {
             errors.push("port は 1〜65535 の範囲で指定してください (今の値: 0)".to_string());
         }
@@ -381,6 +425,26 @@ mod tests {
             c.bingo.max_number = ng;
             assert!(c.validate().is_err(), "{ng}");
         }
+    }
+
+    #[test]
+    fn effects_defaults_and_ranges() {
+        let c = Config::from_toml(
+            "[effects]
+bingo_spin_ms = 1500
+",
+        )
+        .unwrap();
+        assert_eq!(c.effects.bingo_spin_ms, 1500);
+        assert_eq!(c.effects.amida_step_ms, 60);
+        assert!(c.validate().is_ok());
+
+        let mut c = Config::default();
+        c.effects.bingo_spin_ms = 100;
+        assert!(c.validate().unwrap_err().contains("effects.bingo_spin_ms"));
+        let mut c = Config::default();
+        c.effects.amida_step_ms = 5000;
+        assert!(c.validate().unwrap_err().contains("effects.amida_step_ms"));
     }
 
     #[test]

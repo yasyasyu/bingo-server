@@ -23,6 +23,10 @@ async fn main() {
         "  port = {}, bingo.max_number = {}, amida.prize_count = {}",
         config.port, config.bingo.max_number, config.amida.prize_count
     );
+    println!(
+        "  effects.bingo_spin_ms = {}, effects.amida_step_ms = {}",
+        config.effects.bingo_spin_ms, config.effects.amida_step_ms
+    );
 
     // シードの計算
     // seeds.txt から数値を読み込み、それらを掛け合わせてシード値を生成します。

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { useAudio } from './useAudio'
 import { useNotice } from './useNotice'
+import { useEffectsConfig } from './useEffectsConfig'
 import { bingoApi, type DrawResponse } from '../services/bingoApi'
 
 // Global State
@@ -16,6 +17,7 @@ const INITIAL_TEXT = 'Merry Christmas!'
 export function useBingoGame() {
     const { playBeep, playWin, resumeAudioContext } = useAudio()
     const { notifyError } = useNotice()
+    const { bingoSpinMs } = useEffectsConfig()
 
     /**
      * サーバーに残っている状態 (履歴・シード) を画面に反映する
@@ -81,7 +83,8 @@ export function useBingoGame() {
         }
 
         // ルーレット演出
-        const duration = 5000 // 5秒
+        // 演出の長さは config.toml の effects.bingo_spin_ms で調整する
+        const duration = bingoSpinMs.value
         const startTime = Date.now()
 
         const animate = () => {
