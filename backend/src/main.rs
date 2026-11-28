@@ -35,7 +35,8 @@ async fn main() {
     for note in &seed.notes {
         println!("  {note}");
     }
-    println!("Calculated seed: {}", seed.seed);
+    println!("Seed: {}", seed.seed.display_text());
+    println!("  (内部のハッシュ: {})", seed.seed.to_hex());
 
     // 初期状態の作成
     // アプリケーション全体で共有される状態（ビンゴ、あみだくじ）を初期化します。

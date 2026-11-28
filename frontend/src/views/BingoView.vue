@@ -6,7 +6,6 @@ import BingoDisplay from '../components/BingoDisplay.vue'
 import BingoControls from '../components/BingoControls.vue'
 import BingoHistory from '../components/BingoHistory.vue'
 import AmidaNameInputs from '../components/AmidaNameInputs.vue'
-import { formatSeed } from '../utils/seed'
 
 const {
     currentNumber,
@@ -79,7 +78,8 @@ const rightIndices = computed(() =>
             <BingoControls :is-spinning="isSpinning" v-model:is-sound-enabled="isSoundEnabled" @reset="resetGame" />
         </div>
 
-        <div v-if="seed" class="seed-display" :title="seed">Seed: {{ formatSeed(seed) }}</div>
+        <!-- ゲストに見せるのは、seeds.txt に書いた数字列 (内部のハッシュではない) -->
+        <div v-if="seed" class="seed-display">Seed: {{ seed }}</div>
     </div>
 </template>
 
@@ -171,5 +171,8 @@ const rightIndices = computed(() =>
     font-size: 1.5rem;
     color: rgba(255, 255, 255, 0.5);
     font-family: monospace;
+    max-width: 40vw;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 </style>

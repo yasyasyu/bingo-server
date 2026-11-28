@@ -104,12 +104,14 @@ pub enum SeedValue {
 }
 
 impl SeedValue {
-    /// 0 を含む正の整数として正規化した文字列。読めなければ元の値を Err で返す
+    /// 0 を含む正の整数として読めれば、書いたとおりの文字列 (前後の空白は除く)。読めなければ元の値を Err で返す
     pub fn normalized(&self) -> Result<String, String> {
         match self {
             SeedValue::Int(n) if *n >= 0 => Ok(n.to_string()),
             SeedValue::Int(n) => Err(n.to_string()),
-            SeedValue::Str(s) => normalize_number(s).ok_or_else(|| s.clone()),
+            SeedValue::Str(s) => normalize_number(s)
+                .map(|_| s.trim().to_string())
+                .ok_or_else(|| s.clone()),
         }
     }
 }
@@ -383,7 +385,8 @@ pub fn seed_from_str(text: &str) -> SeedResult {
             continue;
         }
         match normalize_number(trimmed) {
-            Some(n) => numbers.push(n),
+            // 画面に出すため、書いたとおりの文字列を渡す (ハッシュは Seed が正規化して計算する)
+            Some(_) => numbers.push(trimmed.to_string()),
             None => notes.push(format!(
                 "警告: シードファイルの {} 行目は 0 以上の整数として読めないため飛ばしました: [{trimmed}]",
                 i + 1

@@ -16,23 +16,55 @@ pub const BINGO_STREAM: u32 = 0x6269_6e67;
 /// あみだくじ用の乱数を作るときに、シードの後ろに付ける値 ("amid")
 pub const AMIDA_STREAM: u32 = 0x616d_6964;
 
+/// 画面に出す数字列の区切り
+pub const DISPLAY_SEPARATOR: &str = ", ";
+
+/// 数が1つも無いときに画面に出す文字列
+pub const DISPLAY_EMPTY: &str = "なし";
+
 /// 256 ビットのシード
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct Seed([u8; 32]);
+///
+/// 乱数の初期化には SHA-256 のハッシュ (`hash`) を使い、ゲストに見せるのは
+/// 入力した数字列 (`numbers`) にする。
+#[derive(Clone)]
+pub struct Seed {
+    hash: [u8; 32],
+    /// 入力した数 (書いたとおり。前後の空白だけ取り除いてある)
+    numbers: Vec<String>,
+}
+
+/// 同じシードかどうかはハッシュで決める (`007` と `7` は同じシード)
+impl PartialEq for Seed {
+    fn eq(&self, other: &Self) -> bool {
+        self.hash == other.hash
+    }
+}
+
+impl Eq for Seed {}
 
 impl Seed {
-    /// 正の整数の並び (10 進数の文字列) からシードを作る
+    /// 0 以上の整数の並び (10 進数の文字列) からシードを作る
     ///
-    /// 文字列は `normalize_number` で正規化しておく (先頭の 0 を取るなど) こと。
+    /// 画面には書いたとおりの文字列を出し、ハッシュは `normalize_number` で正規化した値で計算する
+    /// (先頭の 0 を取るので、`007` と `7` は同じシードになる)。
+    /// 数として読めない文字列は呼び出し側で取り除いておくこと。
     pub fn from_numbers<S: AsRef<str>>(numbers: &[S]) -> Self {
         let mut hasher = Sha256::new();
         hasher.update(DOMAIN.as_bytes());
         for n in numbers {
+            let raw = n.as_ref().trim();
+            let normalized = normalize_number(raw).unwrap_or_else(|| raw.to_string());
             // 区切りの改行を入れて、"12","3" と "1","23" を区別する
             hasher.update(b"\n");
-            hasher.update(n.as_ref().as_bytes());
+            hasher.update(normalized.as_bytes());
         }
-        Self(hasher.finalize().into())
+        Self {
+            hash: hasher.finalize().into(),
+            numbers: numbers
+                .iter()
+                .map(|n| n.as_ref().trim().to_string())
+                .collect(),
+        }
     }
 
     /// 正の整数1つからシードを作る (seeds.txt にその数が1行だけ書いてあるのと同じ)
@@ -40,9 +72,23 @@ impl Seed {
         Self::from_numbers(&[value.to_string()])
     }
 
-    /// 16 進数 64 桁の文字列
+    /// 入力した数 (書いたとおり)
+    pub fn numbers(&self) -> &[String] {
+        &self.numbers
+    }
+
+    /// ゲストに見せるシード (入力した数字列。例: `123, 456, 789`)
+    pub fn display_text(&self) -> String {
+        if self.numbers.is_empty() {
+            DISPLAY_EMPTY.to_string()
+        } else {
+            self.numbers.join(DISPLAY_SEPARATOR)
+        }
+    }
+
+    /// 内部で使うハッシュ (16 進数 64 桁)。保存ファイルや確認用
     pub fn to_hex(&self) -> String {
-        self.0.iter().map(|b| format!("{b:02x}")).collect()
+        self.hash.iter().map(|b| format!("{b:02x}")).collect()
     }
 
     /// Mersenne Twister の init_by_array に渡す配列を作る
@@ -50,7 +96,7 @@ impl Seed {
     /// シードの 8 個の 32 ビット値の後ろに `stream` を付ける。
     /// ビンゴとあみだくじで `stream` を変えて、同じ乱数の並びにならないようにする。
     pub fn rng_key(&self, stream: u32) -> Vec<u32> {
-        let (words, _) = self.0.as_chunks::<4>();
+        let (words, _) = self.hash.as_chunks::<4>();
         let mut key: Vec<u32> = words.iter().map(|c| u32::from_le_bytes(*c)).collect();
         key.push(stream);
         key
@@ -59,13 +105,13 @@ impl Seed {
 
 impl fmt::Display for Seed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_hex())
+        f.write_str(&self.display_text())
     }
 }
 
 impl fmt::Debug for Seed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Seed({})", self.to_hex())
+        write!(f, "Seed([{}] {})", self.display_text(), self.to_hex())
     }
 }
 
@@ -125,6 +171,24 @@ mod tests {
             Seed::from_numbers(&["65536", "65536"]),
             Seed::from_numbers(&["0"])
         );
+    }
+
+    #[test]
+    fn display_text_is_input_numbers() {
+        assert_eq!(
+            Seed::from_numbers(&["123", "0", "789"]).display_text(),
+            "123, 0, 789"
+        );
+        assert_eq!(Seed::from_value(42).display_text(), "42");
+        // 画面には書いたとおりに出すが、007 と 7 は同じシード
+        assert_eq!(Seed::from_numbers(&["007"]).display_text(), "007");
+        assert_eq!(Seed::from_numbers(&["007"]), Seed::from_numbers(&["7"]));
+        assert_eq!(
+            Seed::from_numbers(&["007"]).to_hex(),
+            Seed::from_numbers(&["7"]).to_hex()
+        );
+        assert_eq!(Seed::from_numbers::<&str>(&[]).display_text(), "なし");
+        assert_eq!(Seed::from_value(42).to_string(), "42");
     }
 
     #[test]

@@ -4,8 +4,10 @@ export interface AmidaResponse {
     /** 参加者名の一覧 (景品数と同じ件数) */
     guests: string[]
     prize_count: number
-    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    /** シード (ゲストに見せる、入力した数字列。例: "123, 456, 789") */
     seed: string
+    /** 内部で乱数の初期化に使うハッシュ (16 進数 64 桁)。確認用 */
+    seed_hash?: string
 }
 
 /** あみだくじの結果1件 */
@@ -18,8 +20,10 @@ export interface AmidaPair {
 
 export interface AmidaResultResponse {
     pairs: AmidaPair[]
-    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    /** シード (ゲストに見せる、入力した数字列。例: "123, 456, 789") */
     seed: string
+    /** 内部で乱数の初期化に使うハッシュ (16 進数 64 桁)。確認用 */
+    seed_hash?: string
 }
 
 /**

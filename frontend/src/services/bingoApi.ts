@@ -4,8 +4,10 @@ import { request } from './http'
 export interface BingoState {
     /** これまでの抽選履歴 (古い順) */
     history: number[]
-    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    /** シード (ゲストに見せる、入力した数字列。例: "123, 456, 789") */
     seed: string
+    /** 内部で乱数の初期化に使うハッシュ (16 進数 64 桁)。確認用 */
+    seed_hash?: string
 }
 
 /** 抽選結果 */

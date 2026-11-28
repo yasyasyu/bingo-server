@@ -46,7 +46,9 @@ async fn draw_updates_history_and_state() {
     let n = first["number"].as_u64().unwrap();
     assert!((1..=75).contains(&n));
     assert_eq!(first["history"], json!([n]));
-    assert_eq!(first["seed"], json!(Seed::from_value(12345).to_hex()));
+    // ゲストに見せるのは入力した数字列、内部のハッシュは seed_hash
+    assert_eq!(first["seed"], json!("12345"));
+    assert_eq!(first["seed_hash"], json!(Seed::from_value(12345).to_hex()));
 
     let (_, state) = send(&app, "GET", "/api/bingo", None).await;
     assert_eq!(state["history"], json!([n]));

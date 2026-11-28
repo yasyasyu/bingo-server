@@ -6,7 +6,6 @@ import { useAmidaGame } from '../composables/useAmidaGame'
 import AmidaSetup from '../components/AmidaSetup.vue'
 import AmidaBoard from '../components/AmidaBoard.vue'
 import { useNotice } from '../composables/useNotice'
-import { formatSeed } from '../utils/seed'
 
 const router = useRouter()
 const route = useRoute()
@@ -120,7 +119,8 @@ const updatePrizes = async () => {
         <!-- Game Mode -->
         <AmidaBoard v-else :horizontal-lines="horizontalLines" :bottom-prizes="bottomPrizes" />
 
-        <div v-if="seed" class="seed-display" :title="seed">Seed: {{ formatSeed(seed) }}</div>
+        <!-- ゲストに見せるのは、seeds.txt に書いた数字列 (内部のハッシュではない) -->
+        <div v-if="seed" class="seed-display">Seed: {{ seed }}</div>
     </div>
 </template>
 
@@ -178,5 +178,8 @@ const updatePrizes = async () => {
     font-size: 1.5rem;
     color: rgba(255, 255, 255, 0.5);
     font-family: monospace;
+    max-width: 40vw;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 </style>
