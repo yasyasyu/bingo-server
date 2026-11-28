@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useBingoGame } from '../composables/useBingoGame'
 import { useAmida } from '../composables/useAmida'
 import BingoDisplay from '../components/BingoDisplay.vue'
 import BingoControls from '../components/BingoControls.vue'
 import BingoHistory from '../components/BingoHistory.vue'
+import AmidaNameInputs from '../components/AmidaNameInputs.vue'
 
 const {
     currentNumber,
@@ -30,7 +31,12 @@ const updateItem = async (index: number, value: string) => {
     await setupAmida(newItems)
 }
 
-const getLabel = (index: number) => String.fromCharCode(65 + index)
+// 左パネルに ceil(n/2) 個、右パネルに残りを表示する
+const leftCount = computed(() => Math.ceil(prizeCount.value / 2))
+const leftIndices = computed(() =>
+    Array.from({ length: leftCount.value }, (_, k) => k))
+const rightIndices = computed(() =>
+    Array.from({ length: prizeCount.value - leftCount.value }, (_, k) => leftCount.value + k))
 </script>
 
 <template>
@@ -41,14 +47,9 @@ const getLabel = (index: number) => String.fromCharCode(65 + index)
         <h1 class="title">🎄 Christmas Bingo 🎄</h1>
 
         <div class="main-section">
-            <!-- Left Panel (A-D) -->
+            <!-- 左パネル (前半の参加者) -->
             <div class="side-panel left" v-if="showAmidaSettings">
-                <div v-for="i in Math.floor((prizeCount + 1)/2)" :key="i - 1" class="amida-item">
-                    <label>{{ getLabel(i - 1) }}</label>
-                    <input :value="items[i - 1]"
-                        @change="(e) => updateItem(i - 1, (e.target as HTMLInputElement).value)"
-                        placeholder="Name..." />
-                </div>
+                <AmidaNameInputs :indices="leftIndices" :items="items" @update="updateItem" />
             </div>
 
             <div class="center-display">
@@ -56,14 +57,9 @@ const getLabel = (index: number) => String.fromCharCode(65 + index)
                     @spin="spin" />
             </div>
 
-            <!-- Right Panel (E-H) -->
+            <!-- 右パネル (後半の参加者) -->
             <div class="side-panel right" v-if="showAmidaSettings">
-                <div v-for="i in Math.floor((prizeCount)/2)" :key="i + ((prizeCount)/2)" class="amida-item">
-                    <label>{{ getLabel(i + (Math.floor((prizeCount)/2))) }}</label>
-                    <input :value="items[i + (Math.floor((prizeCount)/ 2))]"
-                        @change="(e) => updateItem(i + (Math.floor((prizeCount)/ 2)), (e.target as HTMLInputElement).value)"
-                        placeholder="Name..." />
-                </div>
+                <AmidaNameInputs :indices="rightIndices" :items="items" @update="updateItem" />
             </div>
         </div>
 
@@ -149,43 +145,6 @@ const getLabel = (index: number) => String.fromCharCode(65 + index)
     width: 100%;
     gap: 10px;
     flex: 1;
-}
-
-.amida-item {
-    margin-bottom: 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-}
-
-.amida-item:last-child {
-    margin-bottom: 0;
-}
-
-.amida-item label {
-    font-weight: bold;
-    font-size: 2rem;
-    color: #d4af37;
-    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
-}
-
-.amida-item input {
-    padding: 12px;
-    border-radius: 8px;
-    border: 2px solid rgba(212, 175, 55, 0.3);
-    background: rgba(255, 255, 255, 0.9);
-    width: 100%;
-    text-align: center;
-    font-size: 1.4rem;
-    font-weight: bold;
-    color: #333;
-}
-
-.amida-item input:focus {
-    outline: none;
-    border-color: #d4af37;
-    box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
 }
 
 .seed-display {

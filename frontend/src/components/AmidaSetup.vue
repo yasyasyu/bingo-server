@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { getLabel } from '../utils/label'
 
 const props = defineProps<{
     items: string[]
@@ -27,8 +28,6 @@ const handleStart = () => {
     emit('update:items', inputItems.value)
     emit('start')
 }
-
-const getLabel = (index: number) => String.fromCharCode(65 + index) // A, B, C, ...
 </script>
 
 <template>
