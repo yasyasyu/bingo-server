@@ -45,7 +45,6 @@ export function useAmida() {
     const setupAmida = async (newItems: string[]) => {
         isLoading.value = true
         try {
-            console.log('Setting up Amida with items:', newItems)
             const data = await amidaApi.updateSettings(newItems)
             items.value = data.items
             prizeCount.value = data.prize_count
@@ -61,7 +60,6 @@ export function useAmida() {
         isLoading.value = true
         try {
             const data = await amidaApi.fetchResults()
-            console.log('Fetched Amida results:', data.items)
             return data.items
         } catch (e) {
             error.value = e instanceof Error ? e.message : 'Unknown error'

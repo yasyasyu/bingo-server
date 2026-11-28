@@ -1,5 +1,5 @@
 use crate::rng::IRng;
-use std::{fmt, usize};
+use std::fmt;
 
 /// あみだくじゲームのドメインロジック
 pub struct AmidaGame {

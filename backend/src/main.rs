@@ -35,7 +35,7 @@ fn calculate_seed_from_file(path: &str) -> u32 {
         return 0;
     }
 
-    let file = match File::open(&path) {
+    let file = match File::open(path) {
         Ok(file) => file,
         Err(e) => {
             eprintln!("Error opening seeds.txt: {}", e);

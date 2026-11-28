@@ -31,7 +31,7 @@ impl AppState {
             .ok()
             .and_then(|s| {
                 eprintln!("prize count loaded: [{}]", &s.trim().to_string());
-                Some(s.trim().parse().ok()?)
+                s.trim().parse().ok()
             })
             .unwrap_or(8);
 

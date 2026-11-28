@@ -61,7 +61,7 @@ impl IRng for XorShift {
     }
 
     fn reset(&mut self) {
-        self.state = self.initial_state.clone();
+        self.state = self.initial_state;
     }
 }
 

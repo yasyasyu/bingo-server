@@ -96,7 +96,6 @@ export function useAmidaGame() {
             }
         }
         bottomPrizes.value = newBottomPrizes
-        console.log('Calculated bottom prizes:', bottomPrizes.value)
     }
 
     return {

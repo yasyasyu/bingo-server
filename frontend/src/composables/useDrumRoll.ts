@@ -1,4 +1,26 @@
 import { ref } from 'vue'
+import { getAudioContext } from './audioContext'
+
+const DRUM_URL = '/drumroll.mp3'
+const TIMPANI_URL = '/timpaniroll.mp3'
+const CYMBAL_URL = '/cymbal.mp3'
+
+// 読み込んだ音声はアプリ全体で使い回す
+const cache = new Map<string, AudioBuffer>()
+
+async function loadBuffer(url: string): Promise<AudioBuffer | null> {
+    const cached = cache.get(url)
+    if (cached) return cached
+    try {
+        const res = await fetch(url)
+        const buf = await getAudioContext().decodeAudioData(await res.arrayBuffer())
+        cache.set(url, buf)
+        return buf
+    } catch (e) {
+        console.error(`Failed to load ${url}`, e)
+        return null
+    }
+}
 
 export function useDrumRoll() {
     const audioContext = ref<AudioContext | null>(null)
@@ -9,45 +31,16 @@ export function useDrumRoll() {
     const isPlaying = ref(false)
 
     const initAudio = async () => {
-        if (!audioContext.value) {
-            audioContext.value = new (window.AudioContext || (window as any).webkitAudioContext)()
-        }
-
-        if (!drumBuffer.value) {
-            try {
-                const response = await fetch('/drumroll.mp3')
-                const arrayBuffer = await response.arrayBuffer()
-                if (audioContext.value) {
-                    drumBuffer.value = await audioContext.value.decodeAudioData(arrayBuffer)
-                }
-            } catch (e) {
-                console.error('Failed to load drumroll.mp3', e)
-            }
-        }
-
-        if (!tympanyBuffer.value) {
-            try {
-                const response = await fetch('/timpaniroll.mp3')
-                const arrayBuffer = await response.arrayBuffer()
-                if (audioContext.value) {
-                    tympanyBuffer.value = await audioContext.value.decodeAudioData(arrayBuffer)
-                }
-            } catch (e) {
-                console.error('Failed to load timpaniroll.mp3', e)
-            }
-        }
-
-        if (!cymbalBuffer.value) {
-            try {
-                const response = await fetch('/cymbal.mp3')
-                const arrayBuffer = await response.arrayBuffer()
-                if (audioContext.value) {
-                    cymbalBuffer.value = await audioContext.value.decodeAudioData(arrayBuffer)
-                }
-            } catch (e) {
-                console.error('Failed to load cymbal.mp3', e)
-            }
-        }
+        audioContext.value ??= getAudioContext()
+        // 3つの音声は並列に読み込む (読み込みに失敗したものは次回また試す)
+        const [drum, timpani, cymbal] = await Promise.all([
+            drumBuffer.value ?? loadBuffer(DRUM_URL),
+            tympanyBuffer.value ?? loadBuffer(TIMPANI_URL),
+            cymbalBuffer.value ?? loadBuffer(CYMBAL_URL),
+        ])
+        drumBuffer.value = drum
+        tympanyBuffer.value = timpani
+        cymbalBuffer.value = cymbal
     }
 
     const play = async (isLast: boolean = false) => {

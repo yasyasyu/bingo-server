@@ -22,4 +22,4 @@ npm run build
 
 ## Documentation
 
-For full system documentation, please refer to the [root README](../../README.md) and the `docs/` directory.
+For full system documentation, please refer to the [root README](../README.md) and the `docs/` directory.

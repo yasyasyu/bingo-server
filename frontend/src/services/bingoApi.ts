@@ -31,7 +31,7 @@ export const bingoApi = {
     /**
      * ビンゴゲームをリセットします
      * 
-     * 履歴をクリアし、新しいシード値でゲームを再開します。
+     * 履歴をクリアします。シード値は変わらないため、最初と同じ並びに戻ります。
      */
     async resetGame(): Promise<NumberResponse | null> {
         try {

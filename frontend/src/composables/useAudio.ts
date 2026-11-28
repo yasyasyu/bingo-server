@@ -1,20 +1,10 @@
-import { onMounted } from 'vue'
+import { getAudioContext, resumeAudio } from './audioContext'
 
 export function useAudio() {
-    let audioCtx: AudioContext | null = null
-
-    onMounted(() => {
-        audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)()
-    })
-
-    const resumeAudioContext = async () => {
-        if (audioCtx && audioCtx.state === 'suspended') {
-            await audioCtx.resume()
-        }
-    }
+    const resumeAudioContext = resumeAudio
 
     const playBeep = () => {
-        if (!audioCtx) return
+        const audioCtx = getAudioContext()
         const osc = audioCtx.createOscillator()
         const gain = audioCtx.createGain()
         osc.type = 'sine'
@@ -27,19 +17,19 @@ export function useAudio() {
     }
 
     const playWin = () => {
-        if (!audioCtx) return
+        const audioCtx = getAudioContext()
         const now = audioCtx.currentTime
 
         // 和音: C Major (C, E, G)
         const notes = [523.25, 659.25, 783.99, 1046.50]
 
         notes.forEach((freq, i) => {
-            const osc = audioCtx!.createOscillator()
-            const gain = audioCtx!.createGain()
+            const osc = audioCtx.createOscillator()
+            const gain = audioCtx.createGain()
             osc.type = 'triangle'
             osc.frequency.value = freq
             osc.connect(gain)
-            gain.connect(audioCtx!.destination)
+            gain.connect(audioCtx.destination)
 
             osc.start(now + i * 0.05)
             gain.gain.setValueAtTime(0, now + i * 0.05)
