@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import type { AmidaPair } from '../services/amidaApi'
 
 export interface HorizontalLine {
     level: number
@@ -58,25 +59,18 @@ export function useAmidaGame() {
      * あみだくじのパスをシミュレーションし、上部の番号（景品）に対応するゴール地点に
      * 正しいゲスト名が配置されるようにします。
      * 
-     * @param results - [GuestName, PrizeNumber] のペアの配列
+     * @param pairs - サーバーが決めた「参加者と景品番号」の組の一覧
      */
-    const calculatePrizes = (
-        results: [string, string][]
-    ) => {
-        // Prize -> Guest のマップを作成
-        // 例: "1" -> "Guest A"
-        const prizeMap = new Map<string, string>()
-        results.forEach(([prize, guest]) => {
-            prizeMap.set(prize, guest)
-        })
+    const calculatePrizes = (pairs: AmidaPair[]) => {
+        // 景品番号 -> 参加者名 のマップを作成
+        // 例: 1 -> "Guest A"
+        const prizeMap = new Map(pairs.map(p => [p.prize, p.guest]))
 
         const count = prizeCount.value
         const newBottomPrizes = new Array(count).fill('???')
 
         // 上部（1〜countの番号）からスタートして、あみだくじを辿ります
         for (let i = 0; i < count; i++) {
-            const prizeName = (i + 1).toString()
-
             // パスをシミュレーション
             let currentX = i
             for (let level = 0; level < HORIZONTAL_LINES_COUNT; level++) {
@@ -90,7 +84,7 @@ export function useAmidaGame() {
             }
 
             // ゴール地点 (currentX) に、その番号に対応するゲストを配置
-            const guest = prizeMap.get(prizeName)
+            const guest = prizeMap.get(i + 1)
             if (guest !== undefined) {
                 newBottomPrizes[currentX] = guest
             }

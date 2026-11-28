@@ -1,14 +1,23 @@
 const API_BASE = 'http://localhost:3000'
 
 export interface AmidaResponse {
-    items: string[]
+    /** 参加者名の一覧 (景品数と同じ件数) */
+    guests: string[]
     prize_count: number
     message: string
     seed: number
 }
 
+/** あみだくじの結果1件 */
+export interface AmidaPair {
+    /** 参加者名 */
+    guest: string
+    /** 景品番号 (1 始まり) */
+    prize: number
+}
+
 export interface AmidaResultResponse {
-    items: [string, string][]
+    pairs: AmidaPair[]
     message: string
     seed: number
 }
@@ -27,16 +36,16 @@ export const amidaApi = {
     },
 
     /**
-     * あみだくじの設定（景品リスト）を更新します
-     * @param items - 新しい景品リスト
+     * あみだくじの参加者名の一覧を更新します
+     * @param guests - 新しい参加者名の一覧
      */
-    async updateSettings(items: string[]): Promise<AmidaResponse> {
+    async updateSettings(guests: string[]): Promise<AmidaResponse> {
         const res = await fetch(`${API_BASE}/amida`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
             },
-            body: JSON.stringify({ items })
+            body: JSON.stringify({ guests })
         })
         if (!res.ok) throw new Error('Failed to update amida settings')
         return res.json()

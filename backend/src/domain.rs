@@ -1,12 +1,22 @@
 use crate::rng::IRng;
+use serde::Serialize;
 use std::fmt;
+
+/// あみだくじの結果1件 (参加者と、その参加者が受け取る景品番号)
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmidaPair {
+    /// 参加者名
+    pub guest: String,
+    /// 景品番号 (1 始まり)
+    pub prize: u32,
+}
 
 /// あみだくじゲームのドメインロジック
 pub struct AmidaGame {
     /// 参加者数
     pub count: usize,
     /// 参加者名リスト
-    pub gests: Vec<String>,
+    pub guests: Vec<String>,
     /// 景品番号リスト (内部でシャッフルされる)
     pub prizes: Vec<u8>,
     /// 乱数生成器
@@ -16,7 +26,7 @@ pub struct AmidaGame {
 impl fmt::Debug for AmidaGame {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("AmidaGame")
-            .field("items", &self.gests)
+            .field("guests", &self.guests)
             .finish()
     }
 }
@@ -30,7 +40,7 @@ impl AmidaGame {
     pub fn new(count: usize, rng: Box<dyn IRng>) -> Self {
         let mut game = Self {
             count,
-            gests: Vec::new(),
+            guests: Vec::new(),
             prizes: (1..=count as u8).collect(),
             rng,
         };
@@ -46,9 +56,9 @@ impl AmidaGame {
     /// 参加者リストを更新する
     ///
     /// # Arguments
-    /// * `gests` - 新しい参加者リスト
-    pub fn update(&mut self, gests: Vec<String>) {
-        self.gests = gests;
+    /// * `guests` - 新しい参加者リスト
+    pub fn update(&mut self, guests: Vec<String>) {
+        self.guests = guests;
     }
 
     /// 結果を取得する
@@ -56,18 +66,22 @@ impl AmidaGame {
     /// 参加者数が設定値と一致する場合のみ結果を返す
     ///
     /// # Returns
-    /// * `Option<Vec<(String, String)>>` - (参加者名, 景品番号) のペアリスト
-    pub fn get_result(&self) -> Option<Vec<(String, String)>> {
-        if self.gests.len() != self.count {
+    /// * `Option<Vec<AmidaPair>>` - 参加者と景品番号の組のリスト (参加者の入力順)
+    pub fn get_result(&self) -> Option<Vec<AmidaPair>> {
+        if self.guests.len() != self.count {
             return None;
         }
 
-        let mut result = Vec::new();
-        for (gest, prize) in self.gests.iter().zip(self.prizes.iter()) {
-            result.push((prize.to_string(), gest.clone()));
-        }
-
-        Some(result)
+        Some(
+            self.guests
+                .iter()
+                .zip(&self.prizes)
+                .map(|(guest, &prize)| AmidaPair {
+                    guest: guest.clone(),
+                    prize: prize as u32,
+                })
+                .collect(),
+        )
     }
 }
 

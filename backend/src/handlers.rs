@@ -1,3 +1,4 @@
+use crate::domain::AmidaPair;
 use crate::state::AppState;
 use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
@@ -19,14 +20,14 @@ pub struct NumberResponse {
 #[derive(Serialize, Deserialize)]
 pub struct AmidaRequest {
     /// 参加者名のリスト
-    pub items: Vec<String>,
+    pub guests: Vec<String>,
 }
 
 /// あみだくじ設定レスポンス
 #[derive(Serialize)]
 pub struct AmidaResponse {
     /// 現在の参加者名リスト
-    pub items: Vec<String>,
+    pub guests: Vec<String>,
     /// 景品の数
     pub prize_count: usize,
     /// ステータスメッセージ
@@ -38,8 +39,8 @@ pub struct AmidaResponse {
 /// あみだくじ結果レスポンス
 #[derive(Serialize)]
 pub struct AmidaResultResponse {
-    /// (参加者名, 景品番号) のペアリスト
-    pub items: Vec<(String, String)>,
+    /// 参加者と景品番号の組のリスト
+    pub pairs: Vec<AmidaPair>,
     /// ステータスメッセージ
     pub message: String,
     /// 使用されているシード値
@@ -104,7 +105,7 @@ pub async fn reset_game(State(state): State<AppState>) -> Json<NumberResponse> {
 pub async fn get_amida(State(state): State<AppState>) -> Json<AmidaResponse> {
     let amida = state.amida.lock().unwrap();
     Json(AmidaResponse {
-        items: amida.gests.clone(),
+        guests: amida.guests.clone(),
         prize_count: amida.count,
         message: "Success".to_string(),
         seed: state.seed,
@@ -126,9 +127,9 @@ pub async fn set_amida(
     Json(payload): Json<AmidaRequest>,
 ) -> Json<AmidaResponse> {
     let mut amida = state.amida.lock().unwrap();
-    amida.update(payload.items);
+    amida.update(payload.guests);
     Json(AmidaResponse {
-        items: amida.gests.clone(),
+        guests: amida.guests.clone(),
         prize_count: amida.count,
         message: "Updated".to_string(),
         seed: state.seed,
@@ -151,7 +152,7 @@ pub async fn get_amida_result(State(state): State<AppState>) -> Json<AmidaResult
     let result = amida.get_result();
     // ゲストと景品の組み合わせを返す
     Json(AmidaResultResponse {
-        items: result.unwrap_or_default(),
+        pairs: result.unwrap_or_default(),
         message: "Success".to_string(),
         seed: state.seed,
     })

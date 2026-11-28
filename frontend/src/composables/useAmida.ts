@@ -17,7 +17,7 @@ export function useAmida() {
             // Fallback to 8 if prize_count is missing (e.g. old backend)
             prizeCount.value = data.prize_count || 8
 
-            let fetchedItems = data.items
+            let fetchedItems = data.guests
             // Resize to match prizeCount
             if (fetchedItems.length < prizeCount.value) {
                 fetchedItems = [...fetchedItems, ...new Array(prizeCount.value - fetchedItems.length).fill('')]
@@ -46,7 +46,7 @@ export function useAmida() {
         isLoading.value = true
         try {
             const data = await amidaApi.updateSettings(newItems)
-            items.value = data.items
+            items.value = data.guests
             prizeCount.value = data.prize_count
             isConfigured.value = true
         } catch (e) {
@@ -60,7 +60,7 @@ export function useAmida() {
         isLoading.value = true
         try {
             const data = await amidaApi.fetchResults()
-            return data.items
+            return data.pairs
         } catch (e) {
             error.value = e instanceof Error ? e.message : 'Unknown error'
             return null
