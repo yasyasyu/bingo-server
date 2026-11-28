@@ -11,6 +11,40 @@ pub struct AmidaPair {
     pub prize: u32,
 }
 
+/// ドメインロジックのエラー
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DomainError {
+    /// 参加者の人数が景品数と一致しない
+    GuestCountMismatch { expected: usize, actual: usize },
+    /// 名前が未入力の参加者がいる (値は参加者の添字)
+    IncompleteGuests(Vec<usize>),
+}
+
+/// 添字 (0 始まり) を画面と同じ A, B, C, ... のラベルに変換する
+fn label(index: usize) -> String {
+    match u8::try_from(index) {
+        Ok(i) if i < 26 => char::from(b'A' + i).to_string(),
+        _ => (index + 1).to_string(),
+    }
+}
+
+impl fmt::Display for DomainError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DomainError::GuestCountMismatch { expected, actual } => write!(
+                f,
+                "参加者の人数が景品数と一致しません (景品数: {expected}, 参加者: {actual})"
+            ),
+            DomainError::IncompleteGuests(indices) => {
+                let labels: Vec<String> = indices.iter().map(|&i| label(i)).collect();
+                write!(f, "未入力の参加者があります: {}", labels.join(", "))
+            }
+        }
+    }
+}
+
+impl std::error::Error for DomainError {}
+
 /// あみだくじゲームのドメインロジック
 pub struct AmidaGame {
     /// 参加者数
@@ -40,7 +74,8 @@ impl AmidaGame {
     pub fn new(count: usize, rng: Box<dyn IRng>) -> Self {
         let mut game = Self {
             count,
-            guests: Vec::new(),
+            // 最初は全員未入力 (件数だけ景品数にそろえておく)
+            guests: vec![String::new(); count],
             prizes: (1..=count as u8).collect(),
             rng,
         };
@@ -55,33 +90,59 @@ impl AmidaGame {
 
     /// 参加者リストを更新する
     ///
+    /// 途中まで入力した状態も保存できるように、空欄は許します (件数だけチェックします)。
+    ///
     /// # Arguments
     /// * `guests` - 新しい参加者リスト
-    pub fn update(&mut self, guests: Vec<String>) {
+    ///
+    /// # Errors
+    /// * 件数が景品数と一致しない場合は `DomainError::GuestCountMismatch`
+    pub fn update(&mut self, guests: Vec<String>) -> Result<(), DomainError> {
+        if guests.len() != self.count {
+            return Err(DomainError::GuestCountMismatch {
+                expected: self.count,
+                actual: guests.len(),
+            });
+        }
         self.guests = guests;
+        Ok(())
     }
 
     /// 結果を取得する
     ///
-    /// 参加者数が設定値と一致する場合のみ結果を返す
-    ///
     /// # Returns
-    /// * `Option<Vec<AmidaPair>>` - 参加者と景品番号の組のリスト (参加者の入力順)
-    pub fn get_result(&self) -> Option<Vec<AmidaPair>> {
+    /// * 参加者と景品番号の組のリスト (参加者の入力順)
+    ///
+    /// # Errors
+    /// * 参加者数が景品数と一致しない場合は `DomainError::GuestCountMismatch`
+    /// * 名前が未入力の参加者がいる場合は `DomainError::IncompleteGuests`
+    pub fn get_result(&self) -> Result<Vec<AmidaPair>, DomainError> {
         if self.guests.len() != self.count {
-            return None;
+            return Err(DomainError::GuestCountMismatch {
+                expected: self.count,
+                actual: self.guests.len(),
+            });
+        }
+        let empty: Vec<usize> = self
+            .guests
+            .iter()
+            .enumerate()
+            .filter(|(_, g)| g.trim().is_empty())
+            .map(|(i, _)| i)
+            .collect();
+        if !empty.is_empty() {
+            return Err(DomainError::IncompleteGuests(empty));
         }
 
-        Some(
-            self.guests
-                .iter()
-                .zip(&self.prizes)
-                .map(|(guest, &prize)| AmidaPair {
-                    guest: guest.clone(),
-                    prize: prize as u32,
-                })
-                .collect(),
-        )
+        Ok(self
+            .guests
+            .iter()
+            .zip(&self.prizes)
+            .map(|(guest, &prize)| AmidaPair {
+                guest: guest.clone(),
+                prize: prize as u32,
+            })
+            .collect())
     }
 }
 

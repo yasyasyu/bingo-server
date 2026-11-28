@@ -1,0 +1,146 @@
+//! API 全体のテスト (Router に直接リクエストを送る)
+
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+    Router,
+};
+use backend::{build_router, state::AppState};
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use tower::ServiceExt;
+
+fn app() -> Router {
+    build_router(AppState::new(12345))
+}
+
+async fn send(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+    let mut req = Request::builder().method(method).uri(uri);
+    let body = match body {
+        Some(v) => {
+            req = req.header("content-type", "application/json");
+            Body::from(v.to_string())
+        }
+        None => Body::empty(),
+    };
+    let res = app.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+    let status = res.status();
+    let bytes = res.into_body().collect().await.unwrap().to_bytes();
+    let value = serde_json::from_slice(&bytes).unwrap_or(Value::String(
+        String::from_utf8_lossy(&bytes).into_owned(),
+    ));
+    (status, value)
+}
+
+#[tokio::test]
+async fn health_returns_ok() {
+    let (status, body) = send(&app(), "GET", "/api/health", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!("ok"));
+}
+
+#[tokio::test]
+async fn draw_updates_history_and_state() {
+    let app = app();
+    let (status, first) = send(&app, "POST", "/api/bingo/draw", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let n = first["number"].as_u64().unwrap();
+    assert!((1..=75).contains(&n));
+    assert_eq!(first["history"], json!([n]));
+    assert_eq!(first["seed"], json!(12345));
+
+    let (_, state) = send(&app, "GET", "/api/bingo", None).await;
+    assert_eq!(state["history"], json!([n]));
+}
+
+#[tokio::test]
+async fn draw_is_not_allowed_with_get() {
+    let (status, _) = send(&app(), "GET", "/api/bingo/draw", None).await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+}
+
+#[tokio::test]
+async fn reset_restores_same_order() {
+    let app = app();
+    let (_, a) = send(&app, "POST", "/api/bingo/draw", None).await;
+    let (_, reset) = send(&app, "POST", "/api/bingo/reset", None).await;
+    assert_eq!(reset["history"], json!([]));
+    let (_, b) = send(&app, "POST", "/api/bingo/draw", None).await;
+    // リセットすると同じシードで最初の並びに戻る (今の仕様)
+    assert_eq!(a["number"], b["number"]);
+}
+
+#[tokio::test]
+async fn draw_all_numbers_then_null() {
+    let app = app();
+    for _ in 0..75 {
+        let (_, r) = send(&app, "POST", "/api/bingo/draw", None).await;
+        assert!(r["number"].is_u64());
+    }
+    let (status, r) = send(&app, "POST", "/api/bingo/draw", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(r["number"].is_null());
+    assert_eq!(r["history"].as_array().unwrap().len(), 75);
+}
+
+async fn prize_count(app: &Router) -> usize {
+    let (_, r) = send(app, "GET", "/api/amida", None).await;
+    r["prize_count"].as_u64().unwrap() as usize
+}
+
+#[tokio::test]
+async fn amida_initial_guests_are_empty_and_result_conflicts() {
+    let app = app();
+    let n = prize_count(&app).await;
+    let (_, r) = send(&app, "GET", "/api/amida", None).await;
+    assert_eq!(r["guests"], json!(vec![""; n]));
+
+    let (status, r) = send(&app, "GET", "/api/amida/result", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert!(r["error"].as_str().unwrap().contains("未入力の参加者があります"));
+}
+
+#[tokio::test]
+async fn amida_put_with_wrong_count_is_bad_request() {
+    let app = app();
+    let (status, r) = send(&app, "PUT", "/api/amida", Some(json!({ "guests": ["a"] }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(r["error"].is_string());
+}
+
+#[tokio::test]
+async fn amida_put_partial_is_saved_and_result_lists_missing() {
+    let app = app();
+    let n = prize_count(&app).await;
+    let mut guests: Vec<String> = (0..n).map(|i| format!("guest{i}")).collect();
+    guests[2] = String::new();
+    guests[n - 1] = "  ".into();
+
+    let (status, r) = send(&app, "PUT", "/api/amida", Some(json!({ "guests": guests }))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(r["guests"], json!(guests));
+
+    let (status, r) = send(&app, "GET", "/api/amida/result", None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let last = char::from(b'A' + (n - 1) as u8);
+    assert_eq!(r["error"], json!(format!("未入力の参加者があります: C, {last}")));
+}
+
+#[tokio::test]
+async fn amida_result_is_permutation() {
+    let app = app();
+    let n = prize_count(&app).await;
+    let guests: Vec<String> = (0..n).map(|i| format!("guest{i}")).collect();
+    send(&app, "PUT", "/api/amida", Some(json!({ "guests": guests }))).await;
+
+    let (status, r) = send(&app, "GET", "/api/amida/result", None).await;
+    assert_eq!(status, StatusCode::OK);
+    let pairs = r["pairs"].as_array().unwrap();
+    assert_eq!(pairs.len(), n);
+    let mut prizes: Vec<u64> = pairs.iter().map(|p| p["prize"].as_u64().unwrap()).collect();
+    prizes.sort();
+    assert_eq!(prizes, (1..=n as u64).collect::<Vec<_>>());
+    for (i, p) in pairs.iter().enumerate() {
+        assert_eq!(p["guest"], json!(guests[i]));
+    }
+}

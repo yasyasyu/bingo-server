@@ -1,203 +1,212 @@
 # ビンゴシステム API仕様書
 
 ## 基本情報
-*   **Base URL**: `http://localhost:3000`
+
+*   **Base URL**: `http://<サーバーのアドレス>:3000/api`(例: `http://localhost:3000/api`)
 *   **Content-Type**: `application/json`
+*   API はすべて `/api` の下にあります。フロントの画面の URL(`/amida/result` など)と衝突しないようにするためです。
 
 ## エンドポイント一覧
 
-### 1. 次の数字を引く (Next Number)
+| Method | URL | 説明 |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | 疎通確認 |
+| `GET` | `/api/bingo` | ビンゴの今の状態(履歴・シード)を取得 |
+| `POST` | `/api/bingo/draw` | 次の番号を引く |
+| `POST` | `/api/bingo/reset` | ビンゴをリセット |
+| `GET` | `/api/amida` | あみだくじの設定を取得 |
+| `PUT` | `/api/amida` | 参加者の名前をまとめて更新 |
+| `GET` | `/api/amida/result` | あみだくじの結果を取得 |
 
-ビンゴの数字を1つ抽選し、結果とこれまでの履歴を返します。
+## エラーレスポンス
 
-*   **URL**: `/next_number`
-*   **Method**: `GET`
+エラーのときは、次の形の JSON と、内容に合ったステータスコードを返します。
 
-#### レスポンス
+```json
+{ "error": "未入力の参加者があります: C, F" }
+```
 
-**成功時 (数字がまだある場合)**
+| ステータス | 意味 |
+| :--- | :--- |
+| `400 Bad Request` | リクエストの内容が正しくない(例: 参加者の件数が景品数と違う) |
+| `404 Not Found` | URL が存在しない |
+| `405 Method Not Allowed` | メソッドが違う(例: `GET /api/bingo/draw`) |
+| `409 Conflict` | 今の状態では処理できない(例: 名前が未入力の参加者がいる) |
+
+---
+
+## ビンゴ
+
+### 疎通確認 `GET /api/health`
+
+サーバーが動いているかを確認します。レスポンスは文字列 `ok` です。
+
+```bash
+curl http://localhost:3000/api/health
+```
+
+---
+
+### 今の状態を取得 `GET /api/bingo`
+
+これまでの抽選履歴とシード値を返します。ブラウザを再読み込みしたときの復元に使います。状態は変わりません。
+
+```json
+{
+  "history": [5, 12, 42],
+  "seed": 123456789
+}
+```
+
+| フィールド | 型 | 説明 |
+| :--- | :--- | :--- |
+| `history` | `array<integer>` | これまでに抽選された数字のリスト(古い順) |
+| `seed` | `integer` | 乱数生成に使用されているシード値 |
+
+---
+
+### 次の番号を引く `POST /api/bingo/draw`
+
+ビンゴの数字を1つ抽選し、結果とこれまでの履歴を返します。状態が変わるので `POST` です。
+
+**数字がまだある場合**
 ```json
 {
   "number": 42,
   "history": [5, 12, 42],
-  "message": "Success"
+  "seed": 123456789
 }
 ```
 
-**終了時 (全ての数字が出尽くした場合)**
+**すべての数字を出し切った場合**(異常ではないので `200` を返します)
 ```json
 {
   "number": null,
   "history": [5, 12, 42, ...],
-  "message": "Game Over"
+  "seed": 123456789
 }
 ```
 
 | フィールド | 型 | 説明 |
 | :--- | :--- | :--- |
-| `number` | `integer` \| `null` | 抽選された数字 (1-75)。数字がない場合は `null`。 |
-| `history` | `array<integer>` | これまでに抽選された全ての数字のリスト（順序保持）。 |
-| `message` | `string` | 状態を表すメッセージ。 |
-| `seed` | `integer` | 現在の乱数生成に使用されているシード値。 |
-
-#### 実行例 (curl)
+| `number` | `integer` \| `null` | 抽選された数字 (1-75)。出し切った場合は `null` |
+| `history` | `array<integer>` | これまでに抽選された数字のリスト(古い順) |
+| `seed` | `integer` | 乱数生成に使用されているシード値 |
 
 ```bash
-curl -X GET http://localhost:3000/next_number
+curl -X POST http://localhost:3000/api/bingo/draw
 ```
 
 ---
 
-### 2. ゲームリセット (Reset Game)
+### リセット `POST /api/bingo/reset`
 
-現在のゲーム状態を破棄し、新しいゲームを開始します。数字は再シャッフルされます。
+履歴を消して、最初からやり直します。
 
-*   **URL**: `/reset`
-*   **Method**: `POST`
-
-#### レスポンス
+> 乱数は最初のシードに戻るため、リセット後は毎回**同じ並び**で番号が出ます。並びを変えたい場合は、`seeds.txt` の中身を変えてからサーバーを再起動してください。
 
 ```json
 {
-  "number": null,
   "history": [],
-  "message": "Game Reset",
   "seed": 123456789
 }
 ```
 
-| フィールド | 型 | 説明 |
-| :--- | :--- | :--- |
-| `number` | `null` | 常に `null`。 |
-| `history` | `array` | 常に空配列 `[]`。 |
-| `message` | `string` | "Game Reset" |
-| `seed` | `integer` | 現在の乱数生成に使用されているシード値。 |
-
-#### 実行例 (curl)
-
 ```bash
-curl -X POST http://localhost:3000/reset
-```
-
-## エラーハンドリング
-サーバー内部エラーが発生した場合、標準的なHTTPステータスコード `500 Internal Server Error` が返される可能性があります。クライアント側では通信エラーとしてハンドリングすることを推奨します。
-
-## CORS設定
-開発環境向けに、全てのオリジン (`*`) からの `GET`, `POST` リクエストを許可しています。
-
----
-
-### 3. あみだくじ設定取得 (Get Amida)
-
-現在のあみだくじの参加者（ゲスト）名リストを取得します。
-
-*   **URL**: `/amida`
-*   **Method**: `GET`
-
-#### レスポンス
-
-```json
-{
-  "items": ["Guest A", "Guest B", ...],
-  "prize_count": 8,
-  "message": "Success",
-  "seed": 123456789
-}
-```
-
-| フィールド | 型 | 説明 |
-| :--- | :--- | :--- |
-| `items` | `array<string>` | 現在設定されている参加者名リスト。未設定の箇所は空文字が含まれる場合がある。 |
-| `prize_count` | `integer` | 現在設定されている景品（参加者）の総数。 |
-| `message` | `string` | "Success" |
-| `seed` | `integer` | 現在の乱数生成に使用されているシード値。 |
-
-#### 実行例 (curl)
-
-```bash
-curl -X GET http://localhost:3000/amida
+curl -X POST http://localhost:3000/api/bingo/reset
 ```
 
 ---
 
-### 4. あみだくじ設定更新 (Set Amida)
+## あみだくじ
 
-あみだくじの参加者（ゲスト）名リストを更新します。
-
-*   **URL**: `/amida`
-*   **Method**: `POST`
-
-#### リクエスト
+### 設定を取得 `GET /api/amida`
 
 ```json
 {
-  "items": ["Guest A", "Guest B", ...]
-}
-```
-
-| フィールド | 型 | 説明 |
-| :--- | :--- | :--- |
-| `items` | `array<string>` | 設定する参加者名リスト（`prize_count` 分）。 |
-
-#### レスポンス
-
-```json
-{
-  "items": ["Guest A", "Guest B", ...],
+  "guests": ["Alice", "", "Charlie", ...],
   "prize_count": 8,
-  "message": "Updated",
   "seed": 123456789
 }
 ```
 
 | フィールド | 型 | 説明 |
 | :--- | :--- | :--- |
-| `items` | `array<string>` | 更新後の参加者名リスト。 |
-| `prize_count` | `integer` | 現在設定されている景品（参加者）の総数。 |
-| `message` | `string` | "Updated" |
-| `seed` | `integer` | 現在の乱数生成に使用されているシード値。 |
+| `guests` | `array<string>` | 参加者名のリスト。件数は常に `prize_count` と同じ。未入力の箇所は空文字 |
+| `prize_count` | `integer` | 景品(参加者)の数 |
+| `seed` | `integer` | 乱数生成に使用されているシード値 |
 
-#### 実行例 (curl)
+---
+
+### 参加者名を更新 `PUT /api/amida`
+
+参加者名のリストを、まとめて置き換えます。途中まで入力した状態を保存できるように、**空欄は許されます**。
+
+**リクエスト**
+```json
+{
+  "guests": ["Alice", "Bob", "", ...]
+}
+```
+
+| フィールド | 型 | 説明 |
+| :--- | :--- | :--- |
+| `guests` | `array<string>` | 参加者名のリスト。件数は `prize_count` と同じでなければならない |
+
+**レスポンス**: `GET /api/amida` と同じ形です。
+
+**エラー**
+| ステータス | 条件 |
+| :--- | :--- |
+| `400` | `guests` の件数が `prize_count` と違う |
 
 ```bash
-curl -X POST http://localhost:3000/amida \
+curl -X PUT http://localhost:3000/api/amida \
   -H "Content-Type: application/json" \
-  -d '{"items": ["Alice", "Bob", "Charlie", "Dave", "Eve", "Frank", "Grace", "Heidi", "Ivan", "Judy"]}'
+  -d '{"guests": ["Alice", "Bob", "Charlie", "Dave", "Eve", "Frank", "Grace", "Heidi"]}'
 ```
 
 ---
 
-### 5. あみだくじ結果取得 (Get Amida Result)
+### 結果を取得 `GET /api/amida/result`
 
-あみだくじの抽選結果（誰がどの番号に当たったか）を取得します。
-結果はサーバーサイドのシード値に基づいて決定されます。
-
-*   **URL**: `/amida/result`
-*   **Method**: `GET`
-
-#### レスポンス
+誰がどの景品番号に当たったかを返します。結果はサーバーのシード値で決まります。
 
 ```json
 {
-  "items": [
-    ["Guest A", "1"],
-    ["Guest B", "5"],
+  "pairs": [
+    { "guest": "Alice", "prize": 3 },
+    { "guest": "Bob", "prize": 1 },
     ...
   ],
-  "message": "Success",
   "seed": 123456789
 }
 ```
 
 | フィールド | 型 | 説明 |
 | :--- | :--- | :--- |
-| `items` | `array<[string, string]>` | (参加者名, 景品番号) のペアのリスト。 |
-| `message` | `string` | "Success" |
-| `seed` | `integer` | 現在の乱数生成に使用されているシード値。 |
+| `pairs` | `array<object>` | 参加者と景品番号の組のリスト(参加者の入力順) |
+| `pairs[].guest` | `string` | 参加者名 |
+| `pairs[].prize` | `integer` | 景品番号(1 始まり) |
+| `seed` | `integer` | 乱数生成に使用されているシード値 |
 
-#### 実行例 (curl)
+**エラー**
+| ステータス | 条件 |
+| :--- | :--- |
+| `409` | 名前が未入力の参加者がいる。`error` に未入力の参加者のラベルが入る(例: `未入力の参加者があります: C, F`) |
 
 ```bash
-curl -X GET http://localhost:3000/amida/result
+curl http://localhost:3000/api/amida/result
 ```
 
+---
+
+## 変更前の API との対応
+
+| 変更前 | 変更後 |
+| :--- | :--- |
+| `GET /next_number` | `POST /api/bingo/draw` |
+| `POST /reset` | `POST /api/bingo/reset` |
+| `GET /amida` | `GET /api/amida`(`items` → `guests`、`message` は削除) |
+| `POST /amida` | `PUT /api/amida`(`items` → `guests`) |
+| `GET /amida/result` | `GET /api/amida/result`(`items: [[景品番号, 名前]]` → `pairs: [{guest, prize}]`) |

@@ -53,11 +53,13 @@ cargo run --release
 
 | メソッド | パス | 説明 |
 | :--- | :--- | :--- |
-| `GET` | `/next_number` | 次のビンゴ番号を引く |
-| `POST` | `/reset` | ゲームをリセットする |
-| `GET` | `/amida` | あみだくじの設定（参加者名）を取得 |
-| `POST` | `/amida` | あみだくじの設定を更新 |
-| `GET` | `/amida/result` | あみだくじの結果を取得 |
+| `GET` | `/api/health` | 疎通確認 |
+| `GET` | `/api/bingo` | ビンゴの今の状態（履歴・シード）を取得 |
+| `POST` | `/api/bingo/draw` | 次のビンゴ番号を引く |
+| `POST` | `/api/bingo/reset` | ゲームをリセットする |
+| `GET` | `/api/amida` | あみだくじの設定（参加者名）を取得 |
+| `PUT` | `/api/amida` | あみだくじの参加者名をまとめて更新 |
+| `GET` | `/api/amida/result` | あみだくじの結果を取得（未入力の参加者がいれば 409） |
 
 ## 🧪 テスト
 
@@ -65,4 +67,4 @@ cargo run --release
 cargo test
 ```
 
-ドメインロジック（`domain.rs`）や乱数生成器（`rng.rs`）の単体テストが実行されます。
+ドメインロジック（`domain.rs`）や乱数生成器（`rng.rs`）の単体テストと、`tests/api.rs` の API 全体のテスト（`Router` に直接リクエストを送る）が実行されます。

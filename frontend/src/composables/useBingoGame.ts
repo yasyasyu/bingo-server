@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { useAudio } from './useAudio'
-import { bingoApi } from '../services/bingoApi'
+import { bingoApi, type DrawResponse } from '../services/bingoApi'
 
 // Global State
 const currentNumber = ref<number | null>(null)
@@ -16,10 +16,8 @@ export function useBingoGame() {
     const resetGame = async () => {
         if (!confirm('本当にリセットしますか？')) return
         try {
-            const data = await bingoApi.resetGame()
-            if (data) {
-                seed.value = data.seed
-            }
+            const data = await bingoApi.reset()
+            seed.value = data.seed
             currentNumber.value = null
             displayText.value = 'Merry Christmas!'
             history.value = []
@@ -33,18 +31,14 @@ export function useBingoGame() {
         // await の前にロックして、連続クリックで二重に抽選されないようにする
         isSpinning.value = true
 
-        let data: Awaited<ReturnType<typeof bingoApi.fetchNextNumber>>
+        let data: DrawResponse
         try {
             await resumeAudioContext()
             // バックエンドから数字取得
-            data = await bingoApi.fetchNextNumber()
+            data = await bingoApi.draw()
         } catch (e) {
             // 演出中は isSpinning を true のままにするので、エラーのときだけ戻す
-            isSpinning.value = false
-            throw e
-        }
-
-        if (!data) {
+            console.error('Failed to draw next number:', e)
             isSpinning.value = false
             alert('サーバーエラーです')
             return

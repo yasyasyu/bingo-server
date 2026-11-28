@@ -1,46 +1,43 @@
-export interface NumberResponse {
-    number: number | null
+import { request } from './http'
+
+/** ビンゴの現在の状態 */
+export interface BingoState {
+    /** これまでの抽選履歴 (古い順) */
     history: number[]
-    message: string
     seed: number
 }
 
-const API_BASE = 'http://localhost:3000'
+/** 抽選結果 */
+export interface DrawResponse extends BingoState {
+    /** 抽選された数字。すべて出し切った場合は null */
+    number: number | null
+}
 
 /**
  * ビンゴゲームに関するAPI呼び出しを行うサービス
+ *
+ * 失敗したときは ApiError を投げます。
  */
 export const bingoApi = {
     /**
-     * 次のビンゴ番号を取得します
-     * 
-     * サーバー側で乱数生成を行い、新しい番号とこれまでの履歴を返します。
-     * すべての番号が出尽くした場合は null が返る可能性があります。
+     * 今の状態 (履歴・シード) を取得します
+     *
+     * ブラウザを再読み込みしたときの復元に使います。
      */
-    async fetchNextNumber(): Promise<NumberResponse | null> {
-        try {
-            const res = await fetch(`${API_BASE}/next_number`)
-            if (!res.ok) throw new Error('Network response was not ok')
-            return await res.json()
-        } catch (e) {
-            console.error('Failed to fetch next number:', e)
-            return null
-        }
-    },
+    getState: () => request<BingoState>('/bingo'),
+
+    /**
+     * 次のビンゴ番号を引きます
+     *
+     * サーバー側で乱数生成を行い、新しい番号とこれまでの履歴を返します。
+     * すべての番号が出尽くした場合は number が null になります。
+     */
+    draw: () => request<DrawResponse>('/bingo/draw', { method: 'POST' }),
 
     /**
      * ビンゴゲームをリセットします
-     * 
+     *
      * 履歴をクリアします。シード値は変わらないため、最初と同じ並びに戻ります。
      */
-    async resetGame(): Promise<NumberResponse | null> {
-        try {
-            const res = await fetch(`${API_BASE}/reset`, { method: 'POST' })
-            if (!res.ok) throw new Error('Network response was not ok')
-            return await res.json()
-        } catch (e) {
-            console.error('Failed to reset game:', e)
-            throw e
-        }
-    },
+    reset: () => request<BingoState>('/bingo/reset', { method: 'POST' }),
 }

@@ -1,15 +1,5 @@
-mod domain;
-mod handlers;
-mod rng;
-mod state;
-
-use axum::{
-    Router,
-    http::Method,
-    routing::{get, post},
-};
-use handlers::{get_amida, get_amida_result, get_next_number, reset_game, set_amida};
-use state::AppState;
+use axum::http::Method;
+use backend::{build_router, state::AppState};
 use std::fs::File;
 use std::io::{self, BufRead};
 use std::path::Path;
@@ -72,21 +62,10 @@ async fn main() {
     // 開発環境向けに、全てのオリジンからのリクエストを許可しています。
     let cors = CorsLayer::new()
         .allow_origin(Any)
-        .allow_methods([Method::GET, Method::POST])
+        .allow_methods([Method::GET, Method::POST, Method::PUT])
         .allow_headers(Any);
 
-    // ルーティング設定
-    // /next_number: ビンゴの次の数字を引く
-    // /reset: ゲームをリセットする
-    // /amida: あみだくじの設定（GET: 取得, POST: 更新）
-    // /amida/result: あみだくじの結果（誰がどの番号か）を取得
-    let app = Router::new()
-        .route("/next_number", get(get_next_number))
-        .route("/reset", post(reset_game))
-        .route("/amida", post(set_amida).get(get_amida))
-        .route("/amida/result", get(get_amida_result))
-        .layer(cors)
-        .with_state(state);
+    let app = build_router(state).layer(cors);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
     println!("listening on {}", listener.local_addr().unwrap());

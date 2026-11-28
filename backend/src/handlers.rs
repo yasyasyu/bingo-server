@@ -1,17 +1,25 @@
 use crate::domain::AmidaPair;
+use crate::error::ApiError;
 use crate::state::AppState;
 use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 
+/// ビンゴの現在の状態
+#[derive(Serialize)]
+pub struct BingoStateResponse {
+    /// これまでの抽選履歴 (古い順)
+    pub history: Vec<u8>,
+    /// 使用されているシード値
+    pub seed: u32,
+}
+
 /// ビンゴの抽選結果レスポンス
 #[derive(Serialize)]
-pub struct NumberResponse {
-    /// 抽選された数字 (Noneの場合は終了)
+pub struct DrawResponse {
+    /// 抽選された数字 (null の場合はすべて出し切った)
     pub number: Option<u8>,
-    /// これまでの抽選履歴
+    /// これまでの抽選履歴 (古い順)
     pub history: Vec<u8>,
-    /// ステータスメッセージ
-    pub message: String,
     /// 使用されているシード値
     pub seed: u32,
 }
@@ -19,7 +27,7 @@ pub struct NumberResponse {
 /// あみだくじ設定リクエスト
 #[derive(Serialize, Deserialize)]
 pub struct AmidaRequest {
-    /// 参加者名のリスト
+    /// 参加者名のリスト (景品数と同じ件数)
     pub guests: Vec<String>,
 }
 
@@ -30,8 +38,6 @@ pub struct AmidaResponse {
     pub guests: Vec<String>,
     /// 景品の数
     pub prize_count: usize,
-    /// ステータスメッセージ
-    pub message: String,
     /// 使用されているシード値
     pub seed: u32,
 }
@@ -41,119 +47,91 @@ pub struct AmidaResponse {
 pub struct AmidaResultResponse {
     /// 参加者と景品番号の組のリスト
     pub pairs: Vec<AmidaPair>,
-    /// ステータスメッセージ
-    pub message: String,
     /// 使用されているシード値
     pub seed: u32,
 }
 
-/// 次のビンゴ番号を抽選する
-///
-/// # Arguments
-/// * `state` - アプリケーション状態
-///
-/// # Returns
-/// * `Json<NumberResponse>` - 抽選結果
-pub async fn get_next_number(State(state): State<AppState>) -> Json<NumberResponse> {
-    let mut game = state.game.lock().unwrap();
-
-    if let Some(num) = game.get_next_number() {
-        Json(NumberResponse {
-            number: Some(num),
-            history: game.history.clone(),
-            message: "Success".to_string(),
-            seed: state.seed,
-        })
-    } else {
-        Json(NumberResponse {
-            number: None,
-            history: game.history.clone(),
-            message: "Game Over".to_string(),
-            seed: state.seed,
-        })
-    }
+/// 疎通確認 `GET /api/health`
+pub async fn health() -> &'static str {
+    "ok"
 }
 
-/// ゲームをリセットする
+/// ビンゴの現在の状態を取得する `GET /api/bingo`
 ///
-/// # Arguments
-/// * `state` - アプリケーション状態
-///
-/// # Returns
-/// * `Json<NumberResponse>` - リセット後の状態
-pub async fn reset_game(State(state): State<AppState>) -> Json<NumberResponse> {
-    let mut game = state.game.lock().unwrap();
-    game.reset();
-
-    Json(NumberResponse {
-        number: None,
-        history: Vec::new(),
-        message: "Game Reset".to_string(),
+/// ブラウザを再読み込みしたときに履歴を復元するために使います。
+pub async fn get_bingo(State(state): State<AppState>) -> Json<BingoStateResponse> {
+    let game = state.game.lock().unwrap();
+    Json(BingoStateResponse {
+        history: game.history.clone(),
         seed: state.seed,
     })
 }
 
-/// あみだくじの設定を取得する
+/// 次のビンゴ番号を抽選する `POST /api/bingo/draw`
 ///
-/// 現在設定されている参加者名リストを返します。
+/// すべて出し切った場合は、異常ではないので 200 で `number: null` を返します。
+pub async fn draw(State(state): State<AppState>) -> Json<DrawResponse> {
+    let mut game = state.game.lock().unwrap();
+    let number = game.get_next_number();
+    Json(DrawResponse {
+        number,
+        history: game.history.clone(),
+        seed: state.seed,
+    })
+}
+
+/// ゲームをリセットする `POST /api/bingo/reset`
 ///
-/// # Arguments
-/// * `state` - アプリケーション状態
-///
-/// # Returns
-/// * `Json<AmidaResponse>` - 現在の設定
+/// 乱数は最初のシードに戻るため、リセット後は毎回同じ並びで番号が出ます。
+pub async fn reset_game(State(state): State<AppState>) -> Json<BingoStateResponse> {
+    let mut game = state.game.lock().unwrap();
+    game.reset();
+    Json(BingoStateResponse {
+        history: game.history.clone(),
+        seed: state.seed,
+    })
+}
+
+/// あみだくじの設定を取得する `GET /api/amida`
 pub async fn get_amida(State(state): State<AppState>) -> Json<AmidaResponse> {
     let amida = state.amida.lock().unwrap();
     Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,
-        message: "Success".to_string(),
         seed: state.seed,
     })
 }
 
-/// あみだくじの設定を更新する
+/// あみだくじの参加者名をまとめて更新する `PUT /api/amida`
 ///
-/// クライアントから送信された参加者名リストでサーバーの状態を更新します。
-///
-/// # Arguments
-/// * `state` - アプリケーション状態
-/// * `payload` - 更新する参加者リスト
-///
-/// # Returns
-/// * `Json<AmidaResponse>` - 更新後の設定
-pub async fn set_amida(
+/// 途中まで入力した状態も保存できるように空欄は許しますが、
+/// 件数が景品数と違う場合は 400 を返します。
+pub async fn put_amida(
     State(state): State<AppState>,
-    Json(payload): Json<AmidaRequest>,
-) -> Json<AmidaResponse> {
+    Json(req): Json<AmidaRequest>,
+) -> Result<Json<AmidaResponse>, ApiError> {
     let mut amida = state.amida.lock().unwrap();
-    amida.update(payload.guests);
-    Json(AmidaResponse {
+    amida.update(req.guests)?;
+    Ok(Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,
-        message: "Updated".to_string(),
         seed: state.seed,
-    })
+    }))
 }
 
-/// あみだくじの結果を取得する
+/// あみだくじの結果を取得する `GET /api/amida/result`
 ///
-/// サーバー側で決定された「参加者」と「景品番号」のペアを返します。
+/// サーバー側で決定された「参加者」と「景品番号」の組を返します。
 /// あみだくじの線の形はクライアント側でランダムに生成されますが、
 /// 最終的な結果はこのAPIのレスポンスに従います。
-///
-/// # Arguments
-/// * `state` - アプリケーション状態
-///
-/// # Returns
-/// * `Json<AmidaResultResponse>` - 抽選結果ペア
-pub async fn get_amida_result(State(state): State<AppState>) -> Json<AmidaResultResponse> {
+/// 名前が未入力の参加者がいる場合は 409 を返します。
+pub async fn get_amida_result(
+    State(state): State<AppState>,
+) -> Result<Json<AmidaResultResponse>, ApiError> {
     let amida = state.amida.lock().unwrap();
-    let result = amida.get_result();
-    // ゲストと景品の組み合わせを返す
-    Json(AmidaResultResponse {
-        pairs: result.unwrap_or_default(),
-        message: "Success".to_string(),
+    let pairs = amida.get_result()?;
+    Ok(Json(AmidaResultResponse {
+        pairs,
         seed: state.seed,
-    })
+    }))
 }

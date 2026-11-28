@@ -8,7 +8,7 @@ import AmidaBoard from '../components/AmidaBoard.vue'
 
 const router = useRouter()
 const route = useRoute()
-const { items, prizeCount, isConfigured, isLoading, seed, fetchAmida, setupAmida, fetchResults } = useAmida()
+const { items, prizeCount, isConfigured, isLoading, error, seed, fetchAmida, setupAmida, fetchResults } = useAmida()
 const {
     horizontalLines,
     bottomPrizes,
@@ -59,17 +59,25 @@ const saveInput = async () => {
 const handleSubmit = async () => {
     await saveInput()
     const results = await fetchResults()
-    if (results && results.length > 0) {
+    if (results) {
         router.push('/amida/result')
     } else {
-        alert("Please enter all items before starting.")
+        // 未入力の参加者がいるときは、サーバーのメッセージ (例: 「未入力の参加者があります: C, F」) を出す
+        alert(error.value ?? '全員の名前を入力してから開始してください')
     }
 }
 
+/**
+ * サーバーから結果を取得して、ゴール地点の名前を決める
+ *
+ * 結果を取得できない (未入力の参加者がいるなど) ときは設定画面に戻る
+ */
 const updatePrizes = async () => {
     const results = await fetchResults()
     if (results) {
         calculatePrizes(results)
+    } else {
+        router.replace('/amida')
     }
 }
 

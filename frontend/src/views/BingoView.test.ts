@@ -9,7 +9,6 @@ vi.mock('../services/amidaApi', () => ({
         fetchSettings: vi.fn(async () => ({
             guests: new Array(amidaState.count).fill(''),
             prize_count: amidaState.count,
-            message: 'Success',
             seed: 1,
         })),
         updateSettings: vi.fn(),

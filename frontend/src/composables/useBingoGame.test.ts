@@ -5,8 +5,9 @@ import { bingoApi } from '../services/bingoApi'
 // モックの定義
 vi.mock('../services/bingoApi', () => ({
     bingoApi: {
-        fetchNextNumber: vi.fn(),
-        resetGame: vi.fn(),
+        getState: vi.fn(),
+        draw: vi.fn(),
+        reset: vi.fn(),
     },
 }))
 
@@ -31,6 +32,7 @@ describe('useBingoGame', () => {
     afterEach(() => {
         vi.useRealTimers()
         vi.unstubAllGlobals()
+        vi.restoreAllMocks()
     })
 
     it('初期状態が正しいこと', () => {
@@ -53,10 +55,9 @@ describe('useBingoGame', () => {
         const mockData = {
             number: 42,
             history: [1, 2, 42],
-            message: 'Success',
             seed: 123456789,
         }
-        vi.mocked(bingoApi.fetchNextNumber).mockResolvedValue(mockData)
+        vi.mocked(bingoApi.draw).mockResolvedValue(mockData)
 
         const { spin, isSpinning, currentNumber, history, displayText } = useBingoGame()
 
@@ -68,7 +69,7 @@ describe('useBingoGame', () => {
         // 演出 (5秒) + 停止前の待ち時間を進める
         await vi.advanceTimersByTimeAsync(6000)
 
-        expect(bingoApi.fetchNextNumber).toHaveBeenCalledTimes(1)
+        expect(bingoApi.draw).toHaveBeenCalledTimes(1)
         expect(isSpinning.value).toBe(false)
         expect(currentNumber.value).toBe(42)
         expect(displayText.value).toBe(42)
@@ -80,10 +81,9 @@ describe('useBingoGame', () => {
         vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
             return setTimeout(() => cb(Date.now()), 16)
         })
-        vi.mocked(bingoApi.fetchNextNumber).mockResolvedValue({
+        vi.mocked(bingoApi.draw).mockResolvedValue({
             number: 7,
             history: [7],
-            message: 'Success',
             seed: 1,
         })
 
@@ -93,11 +93,23 @@ describe('useBingoGame', () => {
 
         await vi.advanceTimersByTimeAsync(6000)
 
-        expect(bingoApi.fetchNextNumber).toHaveBeenCalledTimes(1)
+        expect(bingoApi.draw).toHaveBeenCalledTimes(1)
         expect(isSpinning.value).toBe(false)
     })
 
+    it('抽選APIが失敗したらロックを解除してエラーを知らせること', async () => {
+        vi.mocked(bingoApi.draw).mockRejectedValue(new Error('network'))
+        vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        const { spin, isSpinning } = useBingoGame()
+        await spin()
+
+        expect(isSpinning.value).toBe(false)
+        expect(window.alert).toHaveBeenCalled()
+    })
+
     it('resetGameを実行すると状態が初期化されること', async () => {
+        vi.mocked(bingoApi.reset).mockResolvedValue({ history: [], seed: 1 })
         const { resetGame, currentNumber, displayText, history } = useBingoGame()
 
         // 状態を汚す
@@ -107,7 +119,7 @@ describe('useBingoGame', () => {
 
         await resetGame()
 
-        expect(bingoApi.resetGame).toHaveBeenCalled()
+        expect(bingoApi.reset).toHaveBeenCalled()
         expect(currentNumber.value).toBeNull()
         expect(displayText.value).toBe('Merry Christmas!')
         expect(history.value).toEqual([])

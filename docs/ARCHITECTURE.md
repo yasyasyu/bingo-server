@@ -79,49 +79,70 @@ classDiagram
     }
 
     class AmidaGame {
-        -usize count
-        +Vec~String~ gests
+        +usize count
+        +Vec~String~ guests
         +Vec~u8~ prizes
         -Box~dyn IRng~ rng
         +new(count: usize, rng: Box~dyn IRng~) Self
         -shuffle()
-        +update(gests: Vec~String~)
-        +get_result() Option~Vec~tuple~~
+        +update(guests: Vec~String~) Result
+        +get_result() Result~Vec~AmidaPair~, DomainError~
+    }
+
+    class AmidaPair {
+        <<Struct>>
+        +String guest
+        +u32 prize
+    }
+
+    class DomainError {
+        <<Enum>>
+        GuestCountMismatch
+        IncompleteGuests
+    }
+
+    class ApiError {
+        <<Enum>>
+        BadRequest (400)
+        Conflict (409)
     }
 
     class Handlers {
         <<Module>>
-        +get_next_number(State) Json
+        +health() str
+        +get_bingo(State) Json
+        +draw(State) Json
         +reset_game(State) Json
         +get_amida(State) Json
-        +set_amida(State) Json
-        +get_amida_result(State) Json
+        +put_amida(State) Result
+        +get_amida_result(State) Result
     }
     
-    class NumberResponse {
+    class DrawResponse {
         <<Struct>>
         +Option~u8~ number
         +Vec~u8~ history
-        +String message
         +u32 seed
     }
 
     class AmidaResponse {
         <<Struct>>
-        +Vec~String~ items
-        +String message
+        +Vec~String~ guests
+        +usize prize_count
         +u32 seed
     }
 
     class AmidaResultResponse {
         <<Struct>>
-        +Vec~tuple~ items
-        +String message
+        +Vec~AmidaPair~ pairs
         +u32 seed
     }
 
     Handlers ..> AppState : Uses via Axum State
-    Handlers ..> NumberResponse : Returns
+    Handlers ..> ApiError : Returns on error
+    ApiError ..> DomainError : From
+    AmidaResultResponse o-- AmidaPair
+    Handlers ..> DrawResponse : Returns
     Handlers ..> AmidaResponse : Returns
     Handlers ..> AmidaResultResponse : Returns
     AppState o-- BingoGame : Contains (Thread Safe)
@@ -252,8 +273,9 @@ classDiagram
 
     class bingoApi {
         <<Service>>
-        +fetchNextNumber()
-        +resetGame()
+        +getState()
+        +draw()
+        +reset()
     }
 
     class amidaApi {
@@ -300,15 +322,15 @@ sequenceDiagram
     
     rect rgb(240, 248, 255)
         note right of Logic: Initialization
+        Logic->>Logic: isSpinning = true (二重実行を防ぐため最初にロック)
         Logic->>Audio: resumeAudioContext()
-        Logic->>Logic: isSpinning = true
     end
 
     rect rgb(255, 240, 245)
         note right of Logic: Data Fetching
-        Logic->>API: fetchNextNumber()
-        API->>Server: GET /next_number
-        Server->>Domain: draw_number()
+        Logic->>API: draw()
+        API->>Server: POST /api/bingo/draw
+        Server->>Domain: get_next_number()
         Domain-->>Server: number (e.g. 42)
         Server-->>API: JSON Response
         API-->>Logic: { number: 42, history: [...] }
@@ -350,22 +372,22 @@ sequenceDiagram
     User->>UI: Input Name (Blur)
     UI->>Logic: setupAmida(names)
     Logic->>API: updateSettings(names)
-    API->>Server: POST /amida
+    API->>Server: PUT /api/amida
     Server->>Domain: update(names)
-    Domain-->>Server: ok
-    Server-->>API: { items: [...], message: "Updated" }
+    Domain-->>Server: ok (件数が違えば 400)
+    Server-->>API: { guests: [...], prize_count, seed }
     API-->>Logic: Success
 
     note over User, Domain: Phase 2: Start Game
     User->>UI: Click "Start Game"
     UI->>Logic: fetchResults()
     Logic->>API: fetchResults()
-    API->>Server: GET /amida/result
+    API->>Server: GET /api/amida/result
     Server->>Domain: get_result()
-    Domain-->>Server: [(GuestA, 3), (GuestB, 1)...]
-    Server-->>API: { items: [...], message: "Success" }
+    Domain-->>Server: [{guest: GuestA, prize: 3}, ...]
+    Server-->>API: { pairs: [...], seed } (未入力があれば 409)
     API-->>Logic: Results
-    Logic->>UI: Navigate if valid
+    Logic->>UI: Navigate if valid (409 ならメッセージを表示)
 
     note over User, Domain: Phase 3: Play
     UI->>UI: generateAmida() (Random Lines)

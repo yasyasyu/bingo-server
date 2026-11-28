@@ -12,6 +12,7 @@ const seed = ref<number | null>(null)
 export function useAmida() {
     const fetchAmida = async () => {
         isLoading.value = true
+        error.value = null
         try {
             const data = await amidaApi.fetchSettings()
             // Fallback to 8 if prize_count is missing (e.g. old backend)
@@ -44,6 +45,7 @@ export function useAmida() {
 
     const setupAmida = async (newItems: string[]) => {
         isLoading.value = true
+        error.value = null
         try {
             const data = await amidaApi.updateSettings(newItems)
             items.value = data.guests
@@ -58,6 +60,7 @@ export function useAmida() {
 
     const fetchResults = async () => {
         isLoading.value = true
+        error.value = null
         try {
             const data = await amidaApi.fetchResults()
             return data.pairs
