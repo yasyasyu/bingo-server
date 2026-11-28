@@ -10,6 +10,7 @@
 | `frontend/` | Vue.jsによるフロントエンドアプリケーションのソースコード |
 | `docs/` | 設計書、仕様書などのドキュメント群 |
 | `.github/workflows/ci.yml` | CI。push / PR ごとに fmt・clippy・テスト・ビルドを実行し、タグ (`v*`) では release フォルダを作る |
+| `scripts/allow-firewall.cmd` / `.ps1` | スマホなど同じネットワークの端末から接続できるよう、ファイアウォールでポートを許可する（release にもコピーされる） |
 | `scripts/build-release.ps1` | 当日用の `release/` フォルダ（exe + dist）を作るスクリプト |
 | `release/` | ビルド結果（Git管理外） |
 | `README.md` | プロジェクトの概要とセットアップ手順 |
