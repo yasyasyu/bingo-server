@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue'
 import type { HorizontalLine } from '../composables/useAmidaGame'
-import { amidaLevelCount } from '../utils/amida'
+import { amidaLevelCount, fitNameFontSize } from '../utils/amida'
 import { useDrumRoll } from '../composables/useDrumRoll'
 
 const props = defineProps<{
@@ -56,6 +56,13 @@ onMounted(() => {
 onUnmounted(() => {
     resizeObserver?.disconnect()
 })
+
+// ボードの幅 (キャンバス・番号ボタン・名前の欄で共通)
+const BOARD_WIDTH = 1400
+// 名前の欄の幅。縦線の間隔より少し狭くして、隣の名前と重ならないようにする
+const nameWidth = computed(() => BOARD_WIDTH / (count.value + 1) - 8)
+// 欄の左右の余白 (padding 5px × 2) を除いた幅に収める
+const nameStyle = (name: string) => ({ fontSize: `${fitNameFontSize(name, nameWidth.value - 10)}px` })
 
 // 横線の段数 (useAmidaGame と同じ計算)
 const levelCount = computed(() => amidaLevelCount(count.value))
@@ -288,11 +295,14 @@ const getLabel = (index: number) => `No${index + 1}`
 
             <div class="results-row">
                 <div v-for="i in count" :key="i" class="result-item" :class="{ highlight: lastResultIndices.has(i - 1) }"
-                    :style="{ left: `${(i) * (100 / (count + 1))}%` }">
+                    :style="{ left: `${(i) * (100 / (count + 1))}%`, width: `${nameWidth}px` }">
                     <div v-if="resultMap.has(i - 1)" class="prize-number">
                         {{ getLabel(resultMap.get(i - 1)!) }}
                     </div>
-                    <div class="guest-name">{{ revealedIndices.has(i - 1) ? bottomPrizes[i - 1] : '???' }}</div>
+                    <div class="guest-name"
+                        :style="nameStyle(revealedIndices.has(i - 1) ? (bottomPrizes[i - 1] ?? '') : '???')">
+                        {{ revealedIndices.has(i - 1) ? bottomPrizes[i - 1] : '???' }}
+                    </div>
                 </div>
             </div>
 
@@ -396,10 +406,13 @@ const getLabel = (index: number) => `No${index + 1}`
     position: absolute;
     transform: translateX(-50%);
     top: 0;
-    width: 150px;
+    box-sizing: border-box;
     text-align: center;
     font-size: 2.5rem;
-    word-break: break-word;
+    /* 日本語の名前は文字の途中ではなく、姓と名の間の空白で改行する。
+       空白の無い長い名前だけ、欄の幅で折り返す */
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     padding: 5px;
     border-radius: 5px;
     transition: background 0.3s;
