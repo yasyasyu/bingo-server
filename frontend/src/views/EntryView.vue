@@ -55,8 +55,15 @@ const handleBlur = async (index: number) => {
     await save(index)
 }
 
-/** Enter で次の欄へ移る (移るときに blur で保存される) */
-const handleEnter = (index: number) => {
+/**
+ * Enter で次の欄へ移る (移るときに blur で保存される)
+ *
+ * 日本語入力の変換を確定する Enter では移らない (変換途中の文字が次の欄に入ったり、
+ * 確定前の文字で保存されたりするのを防ぐ)。
+ */
+const handleEnter = (e: KeyboardEvent, index: number) => {
+    if (e.isComposing || e.keyCode === 229) return
+    e.preventDefault()
     const next = inputRefs.value[index + 1]
     if (next) next.focus()
     else inputRefs.value[index]?.blur()
@@ -93,7 +100,7 @@ const statusText = (index: number) => {
                     <input :ref="(el) => { if (el) inputRefs[index] = el as HTMLInputElement }"
                         v-model="inputs[index]" type="text" enterkeyhint="next" autocomplete="off"
                         :placeholder="`${getLabel(index)} の名前`" @focus="handleFocus(index)"
-                        @blur="handleBlur(index)" @keydown.enter.prevent="handleEnter(index)" />
+                        @blur="handleBlur(index)" @keydown.enter="handleEnter($event, index)" />
                     <span class="status" :class="status[index]">{{ statusText(index) }}</span>
                 </div>
             </li>

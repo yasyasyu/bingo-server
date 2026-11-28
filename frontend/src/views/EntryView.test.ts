@@ -55,6 +55,20 @@ describe('EntryView (スマホ用の名前入力)', () => {
         wrapper.unmount()
     })
 
+    it('日本語入力の変換を確定する Enter では次の欄に移らない', async () => {
+        const wrapper = mount(EntryView, { attachTo: document.body })
+        await flushPromises()
+        const inputs = wrapper.findAll('input')
+        ;(inputs[0]!.element as HTMLInputElement).focus()
+
+        await inputs[0]!.trigger('keydown', { key: 'Enter', isComposing: true })
+        expect(document.activeElement).toBe(inputs[0]!.element)
+
+        await inputs[0]!.trigger('keydown', { key: 'Enter' })
+        expect(document.activeElement).toBe(inputs[1]!.element)
+        wrapper.unmount()
+    })
+
     it('ほかの端末の入力を取り込んでも、入力中の欄は書き換えない', async () => {
         const wrapper = mount(EntryView)
         await flushPromises()

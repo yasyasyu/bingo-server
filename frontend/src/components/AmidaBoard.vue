@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, watch, nextTick, computed } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue'
 import type { HorizontalLine } from '../composables/useAmidaGame'
 import { amidaLevelCount } from '../utils/amida'
 import { useDrumRoll } from '../composables/useDrumRoll'
@@ -26,6 +26,35 @@ watch(isSoundEnabled, (enabled) => {
     if (!enabled) {
         stopDrum()
     }
+})
+
+// ボードは 1400px 幅の固定レイアウトで描くので、表示できる大きさに合わせて縮める。
+// (そのままだと高さが約 1160px あり、1080p の画面でも番号ボタンや名前が画面外に切れていた)
+// transform で縮めるので、キャンバスの線と番号ボタン・名前の位置関係は崩れない。
+const fitRef = ref<HTMLElement | null>(null)
+const panelRef = ref<HTMLElement | null>(null)
+const scale = ref(1)
+let resizeObserver: ResizeObserver | null = null
+
+const updateScale = () => {
+    const fit = fitRef.value
+    const panel = panelRef.value
+    if (!fit || !panel || panel.offsetWidth === 0 || panel.offsetHeight === 0) return
+    // 大きい画面では拡大しない (キャンバスがぼやけるため)
+    const s = Math.min(fit.clientWidth / panel.offsetWidth, fit.clientHeight / panel.offsetHeight, 1)
+    scale.value = s > 0 ? s : 1
+}
+
+onMounted(() => {
+    updateScale()
+    if (typeof ResizeObserver !== 'undefined' && fitRef.value) {
+        resizeObserver = new ResizeObserver(updateScale)
+        resizeObserver.observe(fitRef.value)
+    }
+})
+
+onUnmounted(() => {
+    resizeObserver?.disconnect()
 })
 
 // 横線の段数 (useAmidaGame と同じ計算)
@@ -231,7 +260,10 @@ watch(() => props.horizontalLines, () => {
 }, { deep: true })
 
 watch(count, () => {
-    nextTick(() => drawAmida())
+    nextTick(() => {
+        drawAmida()
+        updateScale()
+    })
 })
 
 onMounted(() => {
@@ -241,26 +273,29 @@ const getLabel = (index: number) => `No${index + 1}`
 </script>
 
 <template>
-    <div class="game-panel">
-        <div class="start-buttons">
-            <button v-for="i in count" :key="i" @click="startAnimation(i - 1)"
-                :disabled="isAnimating || usedStartIndices.has(i - 1)" class="choice-btn"
-                :class="{ active: activeStartIndices.has(i - 1), used: usedStartIndices.has(i - 1) }"
-                :style="{ left: `${(i) * (100 / (count + 1))}%` }">
-                {{ getLabel(i - 1) }}
-            </button>
-        </div>
-
-        <canvas ref="canvasRef" width="1400" height="800" class="amida-canvas"></canvas>
-
-        <div class="results-row">
-            <div v-for="i in count" :key="i" class="result-item" :class="{ highlight: lastResultIndices.has(i - 1) }"
-                :style="{ left: `${(i) * (100 / (count + 1))}%` }">
-                <div v-if="resultMap.has(i - 1)" class="prize-number">
-                    {{ getLabel(resultMap.get(i - 1)!) }}
-                </div>
-                <div class="guest-name">{{ revealedIndices.has(i - 1) ? bottomPrizes[i - 1] : '???' }}</div>
+    <div ref="fitRef" class="board-fit">
+        <div ref="panelRef" class="game-panel" :style="{ transform: `translateX(-50%) scale(${scale})` }">
+            <div class="start-buttons">
+                <button v-for="i in count" :key="i" @click="startAnimation(i - 1)"
+                    :disabled="isAnimating || usedStartIndices.has(i - 1)" class="choice-btn"
+                    :class="{ active: activeStartIndices.has(i - 1), used: usedStartIndices.has(i - 1) }"
+                    :style="{ left: `${(i) * (100 / (count + 1))}%` }">
+                    {{ getLabel(i - 1) }}
+                </button>
             </div>
+
+            <canvas ref="canvasRef" width="1400" height="800" class="amida-canvas"></canvas>
+
+            <div class="results-row">
+                <div v-for="i in count" :key="i" class="result-item" :class="{ highlight: lastResultIndices.has(i - 1) }"
+                    :style="{ left: `${(i) * (100 / (count + 1))}%` }">
+                    <div v-if="resultMap.has(i - 1)" class="prize-number">
+                        {{ getLabel(resultMap.get(i - 1)!) }}
+                    </div>
+                    <div class="guest-name">{{ revealedIndices.has(i - 1) ? bottomPrizes[i - 1] : '???' }}</div>
+                </div>
+            </div>
+
         </div>
 
         <div class="controls">
@@ -276,19 +311,29 @@ const getLabel = (index: number) => `No${index + 1}`
 </template>
 
 <style scoped>
+.board-fit {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
 .game-panel {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform-origin: top center;
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 100%;
-    max-width: 1500px;
+    width: 1400px;
 }
 
 .start-buttons {
     position: relative;
     width: 1400px;
     height: 80px;
-    margin-top: 60px;
+    margin-top: 10px;
 }
 
 .choice-btn {

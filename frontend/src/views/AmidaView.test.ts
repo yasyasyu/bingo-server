@@ -28,6 +28,7 @@ const makeRouter = () => createRouter({
     routes: [
         { path: '/amida', component: AmidaView },
         { path: '/amida/result', component: AmidaView },
+        { path: '/entry', component: { template: '<div />' } },
     ],
 })
 
