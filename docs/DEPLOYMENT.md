@@ -22,6 +22,11 @@ release/
 └── config.toml   ← 設定 (ポート・景品数・シード)
 ```
 
+### GitHub Actions でビルドする場合
+
+`v1.0.0` のようなタグを push すると、CI (`.github/workflows/ci.yml`) が Windows 上で同じスクリプトを実行し、`release` フォルダを成果物 (Artifacts) として保存します。
+当日の PC には、Actions の実行結果のページからダウンロードして展開するだけで済みます。
+
 ## 2. 配置と起動 (当日の PC での作業)
 
 1.  **コピー**: `release` フォルダを、当日の PC の好きな場所（例: デスクトップ）にコピーします。
