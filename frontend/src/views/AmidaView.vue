@@ -100,11 +100,11 @@ const updatePrizes = async () => {
 
 <template>
     <div class="amida-container">
-        <h1 class="title" v-if="route.path === '/amida'">🎅 Amidakuji 🎅</h1>
+        <h1 class="title deco-title" v-if="route.path === '/amida'">Amidakuji</h1>
 
         <!-- スマホなど狭い画面では、スマホ用の入力ページへ案内する -->
         <RouterLink v-if="route.path === '/amida'" to="/entry" class="mobile-entry-link">
-            📱 スマホで名前を入力する場合はこちら
+            スマホで名前を入力する場合はこちら
         </RouterLink>
 
         <!-- 設定を読み込むまでは入力欄を出さない (景品数はサーバーの設定で決まる) -->

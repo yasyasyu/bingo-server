@@ -82,7 +82,7 @@ const statusText = (index: number) => {
 <template>
     <div class="entry-view">
         <header class="entry-header">
-            <h1>🎁 あみだくじ 名前入力</h1>
+            <h1 class="deco-title">あみだくじ 名前入力</h1>
             <p v-if="prizeCount > 0" class="progress">{{ filledCount }} / {{ prizeCount }} 人 入力済み</p>
         </header>
 
@@ -130,6 +130,16 @@ const statusText = (index: number) => {
     color: var(--color-gold);
     margin: 4px 0;
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* スマホの幅でも1行に収まるように、見出しの飾りの線を短くする */
+.entry-header h1.deco-title {
+    white-space: nowrap;
+}
+
+.entry-header h1.deco-title::before,
+.entry-header h1.deco-title::after {
+    width: 1.2em;
 }
 
 .progress {

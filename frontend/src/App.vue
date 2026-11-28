@@ -57,6 +57,34 @@ const route = useRoute()
   --color-nav: rgba(255, 255, 255, 0.15);
 }
 
+/*
+ * 見出しの飾り: 両側に金色の細い線を引く (絵文字の代わり)
+ */
+.deco-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+}
+
+.deco-title::before,
+.deco-title::after {
+  content: '';
+  flex: none;
+  width: 2.2em;
+  height: 2px;
+  border-radius: 1px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.deco-title::before {
+  background: linear-gradient(to right, rgba(var(--color-gold-rgb), 0), var(--color-gold));
+}
+
+.deco-title::after {
+  background: linear-gradient(to left, rgba(var(--color-gold-rgb), 0), var(--color-gold));
+}
+
 /* グローバルスタイル */
 body {
   margin: 0;

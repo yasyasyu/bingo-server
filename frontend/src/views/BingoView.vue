@@ -51,7 +51,7 @@ const rightIndices = computed(() =>
         <button class="settings-toggle" @click="showAmidaSettings = !showAmidaSettings">
             {{ showAmidaSettings ? 'Hide Settings' : 'Show Settings' }}
         </button>
-        <h1 class="title">🎄 Christmas Bingo 🎄</h1>
+        <h1 class="title deco-title">Christmas Bingo</h1>
 
         <div class="main-section">
             <!-- 左パネル (前半の参加者) -->
