@@ -281,3 +281,40 @@ async fn broken_state_file_is_ignored() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(st["history"], json!([]));
 }
+
+#[tokio::test]
+async fn put_single_guest_keeps_others() {
+    let app = app();
+    let n = prize_count(&app).await;
+    // PC とスマホが別々の参加者を入力しても、互いに上書きしない
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/amida/guests/0",
+        Some(json!({ "name": "pc" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, r) = send(
+        &app,
+        "PUT",
+        "/api/amida/guests/2",
+        Some(json!({ "name": "phone" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let mut expected = vec![String::new(); n];
+    expected[0] = "pc".into();
+    expected[2] = "phone".into();
+    assert_eq!(r["guests"], json!(expected));
+}
+
+#[tokio::test]
+async fn put_single_guest_out_of_range_is_bad_request() {
+    let app = app();
+    let n = prize_count(&app).await;
+    let uri = format!("/api/amida/guests/{n}");
+    let (status, r) = send(&app, "PUT", &uri, Some(json!({ "name": "x" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(r["error"].as_str().unwrap().contains("範囲外"));
+}

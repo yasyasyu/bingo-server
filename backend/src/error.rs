@@ -31,7 +31,9 @@ impl From<DomainError> for ApiError {
     fn from(e: DomainError) -> Self {
         let msg = e.to_string();
         match e {
-            DomainError::GuestCountMismatch { .. } => ApiError::BadRequest(msg),
+            DomainError::GuestCountMismatch { .. } | DomainError::GuestIndexOutOfRange { .. } => {
+                ApiError::BadRequest(msg)
+            }
             DomainError::IncompleteGuests(_) => ApiError::Conflict(msg),
         }
     }

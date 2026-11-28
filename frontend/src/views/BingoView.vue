@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useBingoGame } from '../composables/useBingoGame'
-import { useAmida } from '../composables/useAmida'
+import { useAmida, useAmidaAutoRefresh } from '../composables/useAmida'
 import BingoDisplay from '../components/BingoDisplay.vue'
 import BingoControls from '../components/BingoControls.vue'
 import BingoHistory from '../components/BingoHistory.vue'
@@ -19,8 +19,13 @@ const {
     isSoundEnabled
 } = useBingoGame()
 
-const { items, prizeCount, isLoading: isAmidaLoading, error: amidaError, fetchAmida, setupAmida } = useAmida()
+const { items, prizeCount, isLoading: isAmidaLoading, error: amidaError, fetchAmida, refreshAmida, updateGuest } = useAmida()
 const showAmidaSettings = ref(false)
+// スマホで入力された名前を、設定パネルを開いている間は定期的に取り込む
+useAmidaAutoRefresh(() => showAmidaSettings.value)
+watch(showAmidaSettings, (shown) => {
+    if (shown) refreshAmida()
+})
 
 onMounted(() => {
     // 再読み込みしても、サーバーに残っている履歴から続きを表示する
@@ -28,10 +33,9 @@ onMounted(() => {
     fetchAmida()
 })
 
+// 1人分だけ保存する (スマホで入力した、ほかの参加者の名前を上書きしない)
 const updateItem = async (index: number, value: string) => {
-    const newItems = [...items.value]
-    newItems[index] = value
-    await setupAmida(newItems)
+    await updateGuest(index, value)
 }
 
 // 左パネルに ceil(n/2) 個、右パネルに残りを表示する

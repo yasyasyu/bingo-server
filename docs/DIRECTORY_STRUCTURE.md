@@ -56,7 +56,8 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | └── `AmidaBoard.vue` | あみだくじ描画・アニメーション・結果表示 |
 | `src/views/` | **ページコンポーネント**。ルーティングに対応する画面全体。 |
 | ├── `BingoView.vue` | ビンゴゲーム画面 |
-| └── `AmidaView.vue` | あみだくじ画面（設定・ゲーム） |
+| ├── `AmidaView.vue` | あみだくじ画面（設定・ゲーム） |
+| └── `EntryView.vue` | スマホ用の名前入力ページ (`/entry`)。1人分ずつ保存し、ほかの端末の入力を自動で取り込む |
 | `src/composables/` | **ロジック層**。VueのComposition APIを使用した再利用可能なロジック。 |
 | ├── `useBingoGame.ts` | ゲームの進行管理、状態保持、API呼び出しの制御 |
 | ├── `useAmida.ts` | あみだくじのデータ取得・更新ロジック |

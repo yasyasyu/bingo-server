@@ -63,6 +63,7 @@ async fn main() {
     println!("  この PC から:       http://localhost:{port}/");
     if let Some(ip) = lan_ip() {
         println!("  同じ LAN の端末から: http://{ip}:{port}/");
+        println!("  スマホで名前を入力: http://{ip}:{port}/entry");
     }
     axum::serve(listener, app).await.unwrap();
 }

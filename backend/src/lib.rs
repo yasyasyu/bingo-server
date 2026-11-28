@@ -13,10 +13,12 @@ pub mod state;
 
 use axum::{
     http::StatusCode,
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
-use handlers::{draw, get_amida, get_amida_result, get_bingo, health, put_amida, reset_game};
+use handlers::{
+    draw, get_amida, get_amida_result, get_bingo, health, put_amida, put_guest, reset_game,
+};
 use serde_json::json;
 use state::AppState;
 use std::path::{Path, PathBuf};
@@ -30,6 +32,7 @@ use tower_http::services::{ServeDir, ServeFile};
 /// - `POST /api/bingo/draw`: ビンゴの次の数字を引く
 /// - `POST /api/bingo/reset`: ビンゴをリセットする
 /// - `GET  /api/amida`, `PUT /api/amida`: あみだくじの設定 (取得・更新)
+/// - `PUT  /api/amida/guests/{index}`: あみだくじの参加者1人分の名前を更新
 /// - `GET  /api/amida/result`: あみだくじの結果 (誰がどの番号か)
 pub fn build_router(state: AppState) -> Router {
     let api = Router::new()
@@ -38,6 +41,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/bingo/draw", post(draw))
         .route("/bingo/reset", post(reset_game))
         .route("/amida", get(get_amida).put(put_amida))
+        .route("/amida/guests/:index", put(put_guest))
         .route("/amida/result", get(get_amida_result))
         // 存在しない API は画面 (index.html) ではなく 404 を返す
         .fallback(|| async {

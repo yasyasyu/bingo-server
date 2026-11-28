@@ -7,6 +7,11 @@ vi.mock('../services/amidaApi', () => ({
     amidaApi: {
         fetchSettings: vi.fn(async () => ({ guests: ['a', '', 'c'], prize_count: 3, seed: 1 })),
         updateSettings: vi.fn(async (guests: string[]) => ({ guests, prize_count: 3, seed: 1 })),
+        updateGuest: vi.fn(async (index: number, name: string) => {
+            const guests = ['a', '', 'c']
+            guests[index] = name
+            return { guests, prize_count: 3, seed: 1 }
+        }),
         fetchResults: vi.fn(),
     },
 }))
@@ -42,6 +47,24 @@ describe('AmidaView', () => {
         expect(router.currentRoute.value.path).toBe('/amida')
         const { notices } = useNotice()
         expect(notices.value.map(n => n.text)).toContain('未入力の参加者があります: B')
+        wrapper.unmount()
+    })
+
+    it('入力欄を離れると、その1人分だけを保存する (スマホの入力を上書きしない)', async () => {
+        const router = makeRouter()
+        router.push('/amida')
+        await router.isReady()
+        const wrapper = mount(AmidaView, { global: { plugins: [router] } })
+        await flushPromises()
+
+        const input = wrapper.findAll('.input-group input')[1]!
+        await input.trigger('focus')
+        await input.setValue('bob')
+        await input.trigger('blur')
+        await flushPromises()
+
+        expect(amidaApi.updateGuest).toHaveBeenCalledWith(1, 'bob')
+        expect(amidaApi.updateSettings).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 

@@ -1,7 +1,10 @@
 use crate::domain::AmidaPair;
 use crate::error::ApiError;
 use crate::state::AppState;
-use axum::{extract::State, Json};
+use axum::{
+    extract::{Path, State},
+    Json,
+};
 use serde::{Deserialize, Serialize};
 
 /// ビンゴの現在の状態
@@ -40,6 +43,13 @@ pub struct AmidaResponse {
     pub prize_count: usize,
     /// 使用されているシード値
     pub seed: u32,
+}
+
+/// 参加者1人分の更新リクエスト
+#[derive(Serialize, Deserialize)]
+pub struct GuestRequest {
+    /// 参加者名 (空文字で未入力に戻す)
+    pub name: String,
 }
 
 /// あみだくじ結果レスポンス
@@ -116,6 +126,25 @@ pub async fn put_amida(
 ) -> Result<Json<AmidaResponse>, ApiError> {
     let mut amida = state.amida.lock().unwrap();
     amida.update(req.guests)?;
+    state.save_amida(&amida);
+    Ok(Json(AmidaResponse {
+        guests: amida.guests.clone(),
+        prize_count: amida.count,
+        seed: state.seed,
+    }))
+}
+
+/// あみだくじの参加者1人分の名前を更新する `PUT /api/amida/guests/{index}`
+///
+/// ほかの参加者の名前には触らないので、PC とスマホなど複数の端末から同時に入力できます。
+/// 添字 (0 始まり) が範囲外の場合は 400 を返します。
+pub async fn put_guest(
+    State(state): State<AppState>,
+    Path(index): Path<usize>,
+    Json(req): Json<GuestRequest>,
+) -> Result<Json<AmidaResponse>, ApiError> {
+    let mut amida = state.amida.lock().unwrap();
+    amida.set_guest(index, req.name)?;
     state.save_amida(&amida);
     Ok(Json(AmidaResponse {
         guests: amida.guests.clone(),

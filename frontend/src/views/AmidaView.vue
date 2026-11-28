@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { useAmida } from '../composables/useAmida'
+import { useAmida, useAmidaAutoRefresh } from '../composables/useAmida'
 import { useAmidaGame } from '../composables/useAmidaGame'
 import AmidaSetup from '../components/AmidaSetup.vue'
 import AmidaBoard from '../components/AmidaBoard.vue'
@@ -9,7 +9,9 @@ import { useNotice } from '../composables/useNotice'
 
 const router = useRouter()
 const route = useRoute()
-const { items, prizeCount, isConfigured, isLoading, error, seed, fetchAmida, setupAmida, fetchResults } = useAmida()
+const { items, prizeCount, isConfigured, isLoading, error, seed, fetchAmida, updateGuest, fetchResults } = useAmida()
+// 設定画面を開いている間は、スマホで入力された名前を定期的に取り込む
+useAmidaAutoRefresh(() => route.path === '/amida')
 const {
     horizontalLines,
     bottomPrizes,
@@ -26,18 +28,22 @@ onMounted(async () => {
     await fetchAmida()
     initGame(prizeCount.value)
 
+    inputItems.value = [...items.value]
     if (isConfigured.value) {
-        inputItems.value = [...items.value]
         if (route.path === '/amida/result') {
             generateAmida()
             await updatePrizes()
         }
     } else {
-        inputItems.value = new Array(prizeCount.value).fill('')
         if (route.path === '/amida/result') {
             router.replace('/amida')
         }
     }
+})
+
+// サーバーの名前が変わったら (この端末での保存・スマホでの入力) 入力欄に反映する
+watch(items, (newItems) => {
+    inputItems.value = [...newItems]
 })
 
 // 画面遷移時の処理
@@ -54,12 +60,18 @@ watch(() => route.path, async (newPath) => {
     }
 })
 
-const saveInput = async () => {
-    await setupAmida(inputItems.value)
+/** 参加者1人分の名前を保存する (スマホで入力した、ほかの参加者の名前を上書きしない) */
+const saveGuest = async (index: number, name: string) => {
+    await updateGuest(index, name)
 }
 
 const handleSubmit = async () => {
-    await saveInput()
+    // まだ保存していない欄だけを保存する
+    for (const [i, name] of inputItems.value.entries()) {
+        if (name !== items.value[i]) {
+            if (!(await updateGuest(i, name))) return
+        }
+    }
     const results = await fetchResults()
     if (results) {
         router.push('/amida/result')
@@ -90,6 +102,11 @@ const updatePrizes = async () => {
     <div class="amida-container">
         <h1 class="title" v-if="route.path === '/amida'">🎅 Amidakuji 🎅</h1>
 
+        <!-- スマホなど狭い画面では、スマホ用の入力ページへ案内する -->
+        <RouterLink v-if="route.path === '/amida'" to="/entry" class="mobile-entry-link">
+            📱 スマホで名前を入力する場合はこちら
+        </RouterLink>
+
         <!-- 設定を読み込むまでは入力欄を出さない (景品数はサーバーの設定で決まる) -->
         <div v-if="prizeCount === 0" class="status-message">
             {{ isLoading ? '読み込み中…' : `設定を読み込めませんでした: ${error ?? '不明なエラー'}` }}
@@ -97,7 +114,7 @@ const updatePrizes = async () => {
 
         <!-- Setup Mode -->
         <AmidaSetup v-else-if="route.path === '/amida'" v-model:items="inputItems" :is-loading="isLoading"
-            @save="saveInput" @start="handleSubmit" />
+            @save-guest="saveGuest" @start="handleSubmit" />
 
         <!-- Game Mode -->
         <AmidaBoard v-else :horizontal-lines="horizontalLines" :bottom-prizes="bottomPrizes" />
@@ -127,6 +144,25 @@ const updatePrizes = async () => {
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     font-family: cursive;
     margin-block-start: 0;
+}
+
+.mobile-entry-link {
+    display: none;
+}
+
+@media (max-width: 700px) {
+    .mobile-entry-link {
+        display: block;
+        position: absolute;
+        top: 90px;
+        z-index: 5;
+        padding: 12px 18px;
+        border-radius: 10px;
+        background: #d4af37;
+        color: #1a472a;
+        font-weight: bold;
+        text-decoration: none;
+    }
 }
 
 .status-message {

@@ -44,6 +44,19 @@ export const amidaApi = {
         }),
 
     /**
+     * 参加者1人分の名前を更新します
+     *
+     * ほかの参加者の名前には触らないので、複数の端末から同時に入力しても上書きし合いません。
+     * @param index - 参加者の添字 (0 始まり。A が 0)
+     * @param name - 参加者名 (空文字で未入力に戻す)
+     */
+    updateGuest: (index: number, name: string) =>
+        request<AmidaResponse>(`/amida/guests/${index}`, {
+            method: 'PUT',
+            body: JSON.stringify({ name }),
+        }),
+
+    /**
      * あみだくじの結果（ゲストと景品のペア）を取得します
      *
      * サーバー側でシャッフルされた結果が返されます。

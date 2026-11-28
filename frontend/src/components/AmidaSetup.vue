@@ -9,19 +9,30 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     (e: 'update:items', items: string[]): void
-    (e: 'save'): void
+    /** 参加者1人分の名前を保存する */
+    (e: 'save-guest', index: number, name: string): void
     (e: 'start'): void
 }>()
 
 const inputItems = ref<string[]>([...props.items])
+// 入力中の欄。ほかの端末 (スマホなど) の入力を取り込むときも、この欄だけは書き換えない
+const focusedIndex = ref<number | null>(null)
 
 watch(() => props.items, (newItems) => {
-    inputItems.value = [...newItems]
+    inputItems.value = newItems.map((v, i) =>
+        i === focusedIndex.value ? (inputItems.value[i] ?? v) : v)
 })
 
-const handleBlur = () => {
-    emit('update:items', inputItems.value)
-    emit('save')
+const handleFocus = (index: number) => {
+    focusedIndex.value = index
+}
+
+const handleBlur = (index: number) => {
+    focusedIndex.value = null
+    const value = inputItems.value[index] ?? ''
+    if (value !== props.items[index]) {
+        emit('save-guest', index, value)
+    }
 }
 
 const handleStart = () => {
@@ -36,7 +47,8 @@ const handleStart = () => {
         <div class="inputs-container-grid">
             <div v-for="(_, index) in inputItems" :key="index" class="input-group">
                 <label>{{ getLabel(index) }}</label>
-                <input v-model="inputItems[index]" placeholder="Name..." @blur="handleBlur" />
+                <input v-model="inputItems[index]" placeholder="Name..." @focus="handleFocus(index)"
+                    @blur="handleBlur(index)" />
             </div>
         </div>
         <button @click="handleStart" :disabled="isLoading" class="start-btn">

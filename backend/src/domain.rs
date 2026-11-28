@@ -18,6 +18,8 @@ pub enum DomainError {
     GuestCountMismatch { expected: usize, actual: usize },
     /// 名前が未入力の参加者がいる (値は参加者の添字)
     IncompleteGuests(Vec<usize>),
+    /// 参加者の添字が範囲外
+    GuestIndexOutOfRange { index: usize, count: usize },
 }
 
 /// 添字 (0 始まり) を画面と同じ A, B, C, ... のラベルに変換する
@@ -39,6 +41,10 @@ impl fmt::Display for DomainError {
                 let labels: Vec<String> = indices.iter().map(|&i| label(i)).collect();
                 write!(f, "未入力の参加者があります: {}", labels.join(", "))
             }
+            DomainError::GuestIndexOutOfRange { index, count } => write!(
+                f,
+                "参加者の番号が範囲外です (番号: {index}, 景品数: {count})"
+            ),
         }
     }
 }
@@ -144,6 +150,26 @@ impl AmidaGame {
         }
         self.guests = guests;
         Ok(())
+    }
+
+    /// 参加者1人分の名前を更新する
+    ///
+    /// 複数の端末 (PC とスマホなど) から同時に入力しても、
+    /// ほかの参加者の名前を上書きしないようにするために使います。
+    ///
+    /// # Errors
+    /// * 添字が範囲外の場合は `DomainError::GuestIndexOutOfRange`
+    pub fn set_guest(&mut self, index: usize, name: String) -> Result<(), DomainError> {
+        match self.guests.get_mut(index) {
+            Some(slot) => {
+                *slot = name;
+                Ok(())
+            }
+            None => Err(DomainError::GuestIndexOutOfRange {
+                index,
+                count: self.count,
+            }),
+        }
     }
 
     /// 結果を取得する
@@ -452,6 +478,19 @@ mod tests {
             assert_eq!(&pair.guest, guest);
             assert_eq!(pair.prize, prize as u32);
         }
+    }
+
+    #[test]
+    fn test_amida_set_guest() {
+        let mut game = amida(3, 1);
+        game.update(vec!["a".into(), "b".into(), "c".into()])
+            .unwrap();
+        game.set_guest(1, "B".into()).unwrap();
+        assert_eq!(game.guests, vec!["a", "B", "c"]);
+        assert_eq!(
+            game.set_guest(3, "x".into()),
+            Err(DomainError::GuestIndexOutOfRange { index: 3, count: 3 })
+        );
     }
 
     #[test]

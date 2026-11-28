@@ -44,6 +44,7 @@ release/
     listening on 0.0.0.0:3000
       この PC から:       http://localhost:3000/
       同じ LAN の端末から: http://192.168.x.x:3000/
+      スマホで名前を入力: http://192.168.x.x:3000/entry
     ```
 
 4.  **ブラウザで開く**: 表示された URL をブラウザで開きます。

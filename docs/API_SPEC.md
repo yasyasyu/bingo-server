@@ -16,6 +16,7 @@
 | `POST` | `/api/bingo/reset` | ビンゴをリセット |
 | `GET` | `/api/amida` | あみだくじの設定を取得 |
 | `PUT` | `/api/amida` | 参加者の名前をまとめて更新 |
+| `PUT` | `/api/amida/guests/{index}` | 参加者1人分の名前を更新 |
 | `GET` | `/api/amida/result` | あみだくじの結果を取得 |
 
 ## エラーレスポンス
@@ -164,6 +165,34 @@ curl -X POST http://localhost:3000/api/bingo/reset
 curl -X PUT http://localhost:3000/api/amida \
   -H "Content-Type: application/json" \
   -d '{"guests": ["Alice", "Bob", "Charlie", "Dave", "Eve", "Frank", "Grace", "Heidi"]}'
+```
+
+---
+
+### 参加者1人分の名前を更新 `PUT /api/amida/guests/{index}`
+
+参加者1人分の名前だけを更新します。ほかの参加者の名前には触らないので、PC とスマホなど**複数の端末から同時に入力しても上書きし合いません**。画面からの入力はすべてこちらを使います。
+
+*   `index`: 参加者の添字（0 始まり。A が `0`、B が `1` …）
+
+**リクエスト**
+```json
+{ "name": "Alice" }
+```
+
+| フィールド | 型 | 説明 |
+| :--- | :--- | :--- |
+| `name` | `string` | 参加者名。空文字にすると未入力に戻る |
+
+**レスポンス**: `GET /api/amida` と同じ形です（全員分の最新の名前が返ります）。
+
+**エラー**
+| ステータス | 条件 |
+| :--- | :--- |
+| `400` | `index` が範囲外（`prize_count` 以上） |
+
+```bash
+curl -X PUT http://localhost:3000/api/amida/guests/2 -H "Content-Type: application/json" -d '{"name": "Charlie"}'
 ```
 
 ---
