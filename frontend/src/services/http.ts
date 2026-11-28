@@ -1,5 +1,10 @@
-/** API の基準 URL */
-export const API_BASE = 'http://localhost:3000/api'
+/**
+ * API の基準 URL
+ *
+ * 普段は画面と同じサーバーの `/api` を使う (開発中は vite の proxy がバックエンドに転送する)。
+ * どうしても別のホストを見に行きたいときだけ、環境変数 VITE_API_BASE で上書きする。
+ */
+export const API_BASE: string = import.meta.env.VITE_API_BASE ?? '/api'
 
 /**
  * API 呼び出しのエラー

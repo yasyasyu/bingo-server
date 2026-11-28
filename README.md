@@ -45,6 +45,10 @@ npm run dev
 ```
 ブラウザで表示されるURL（通常は `http://localhost:5173`）にアクセスしてください。
 
+- フロントは API を同じオリジンの `/api` に送ります。開発中は Vite の proxy が `/api` を `http://localhost:3000` に転送するので、CORS の設定は不要です。
+- 同じ LAN の別の端末からも、表示される `Network:` の URL で開発サーバーを開けます。
+- 別のホストのバックエンドを使いたいときだけ、環境変数 `VITE_API_BASE`（例: `http://192.168.0.10:3000/api`）を設定します。
+
 ### 機能へのアクセス
 - **ビンゴ**: `http://localhost:5173/`
 - **あみだくじ**: `http://localhost:5173/amida`
