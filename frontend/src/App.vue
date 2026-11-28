@@ -29,10 +29,38 @@ const route = useRoute()
 </template>
 
 <style>
+/*
+ * 色の定義 (テーマ)
+ * 見た目の色はここでまとめて調整する。各コンポーネントは var(--color-...) で参照する
+ */
+:root {
+  /* 背景のグラデーション (明るめのクリスマスグリーン) */
+  --color-bg-start: #2a8c55;
+  --color-bg-end: #4aa86a;
+  /* 金色 (見出し・ボタン・ラベル) */
+  --color-gold: #f5c542;
+  --color-gold-rgb: 245, 197, 66;
+  /* 赤 (ビンゴの数字・枠、エラー) */
+  --color-red: #e8344e;
+  --color-red-rgb: 232, 52, 78;
+  /* 金色の上に置く文字の色 (濃い緑) */
+  --color-on-gold: #155a32;
+  /* パネル (履歴・設定パネル・入力欄の行など): 明るいすりガラス風 */
+  --color-panel: rgba(255, 255, 255, 0.18);
+  --color-panel-border: rgba(255, 255, 255, 0.3);
+  /* 文字を多く載せるパネル (あみだくじの設定画面など): 少し濃い緑 */
+  --color-panel-strong: rgba(14, 70, 40, 0.55);
+  --color-panel-strong-hover: rgba(14, 70, 40, 0.75);
+  /* あみだくじのボードの背景 (白い線がはっきり見えるように濃いめ) */
+  --color-board: rgba(14, 70, 40, 0.8);
+  /* ナビゲーションバー */
+  --color-nav: rgba(255, 255, 255, 0.15);
+}
+
 /* グローバルスタイル */
 body {
   margin: 0;
-  background: linear-gradient(135deg, #1a472a, #2d5a27);
+  background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
   color: white;
   font-family: 'Arial Rounded MT Bold', 'Helvetica Rounded', Arial, sans-serif;
   overflow: hidden;
@@ -52,7 +80,7 @@ body {
   justify-content: center;
   gap: 20px;
   padding: 10px;
-  background-color: rgba(0, 0, 0, 0.2);
+  background-color: var(--color-nav);
   z-index: 10;
 }
 
@@ -67,7 +95,7 @@ body {
 }
 
 .nav-link:hover, .nav-link.router-link-active {
-  color: #d4af37;
+  color: var(--color-gold);
   background-color: rgba(255, 255, 255, 0.1);
 }
 

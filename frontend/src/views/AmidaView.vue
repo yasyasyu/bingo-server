@@ -139,7 +139,7 @@ const updatePrizes = async () => {
 .title {
     padding-top: 20px;
     font-size: 3rem;
-    color: #d4af37;
+    color: var(--color-gold);
     position: absolute;
     top: 0;
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
@@ -159,8 +159,8 @@ const updatePrizes = async () => {
         z-index: 5;
         padding: 12px 18px;
         border-radius: 10px;
-        background: #d4af37;
-        color: #1a472a;
+        background: var(--color-gold);
+        color: var(--color-on-gold);
         font-weight: bold;
         text-decoration: none;
     }
@@ -176,7 +176,9 @@ const updatePrizes = async () => {
     bottom: 15px;
     right: 10px;
     font-size: 1.5rem;
-    color: rgba(255, 255, 255, 0.5);
+    /* 明るい背景でも読めるように、白を濃くして影を付ける */
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
     font-family: monospace;
     max-width: 40vw;
     text-align: right;

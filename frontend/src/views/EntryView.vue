@@ -127,7 +127,7 @@ const statusText = (index: number) => {
 
 .entry-header h1 {
     font-size: 1.5rem;
-    color: #d4af37;
+    color: var(--color-gold);
     margin: 4px 0;
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
 }
@@ -139,14 +139,14 @@ const statusText = (index: number) => {
 }
 
 .banner {
-    background: rgba(0, 0, 0, 0.35);
+    background: var(--color-panel);
     border-radius: 10px;
     padding: 12px;
     font-size: 1rem;
 }
 
 .banner.error {
-    background: rgba(196, 30, 58, 0.9);
+    background: rgba(var(--color-red-rgb), 0.9);
     font-weight: bold;
 }
 
@@ -163,14 +163,14 @@ const statusText = (index: number) => {
     display: flex;
     align-items: center;
     gap: 12px;
-    background: rgba(0, 0, 0, 0.3);
+    background: var(--color-panel);
     border-radius: 12px;
     padding: 10px 12px;
     border: 2px solid transparent;
 }
 
 .entry-row.filled {
-    border-color: rgba(212, 175, 55, 0.6);
+    border-color: rgba(var(--color-gold-rgb), 0.6);
 }
 
 .label {
@@ -178,8 +178,8 @@ const statusText = (index: number) => {
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background: #d4af37;
-    color: #1a472a;
+    background: var(--color-gold);
+    color: var(--color-on-gold);
     font-weight: bold;
     font-size: 1.5rem;
     display: flex;
@@ -200,7 +200,7 @@ const statusText = (index: number) => {
     box-sizing: border-box;
     padding: 12px;
     border-radius: 8px;
-    border: 2px solid rgba(212, 175, 55, 0.3);
+    border: 2px solid rgba(var(--color-gold-rgb), 0.3);
     background: rgba(255, 255, 255, 0.95);
     color: #333;
     /* 16px 未満だと iPhone で入力時に画面が拡大されてしまう */
@@ -210,7 +210,7 @@ const statusText = (index: number) => {
 
 .field input:focus {
     outline: none;
-    border-color: #d4af37;
+    border-color: var(--color-gold);
 }
 
 .status {

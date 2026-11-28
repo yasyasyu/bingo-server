@@ -40,14 +40,14 @@ const onChange = (index: number, e: Event) => {
 .amida-item label {
     font-weight: bold;
     font-size: 2rem;
-    color: #d4af37;
+    color: var(--color-gold);
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 .amida-item input {
     padding: 12px;
     border-radius: 8px;
-    border: 2px solid rgba(212, 175, 55, 0.3);
+    border: 2px solid rgba(var(--color-gold-rgb), 0.3);
     background: rgba(255, 255, 255, 0.9);
     width: 100%;
     text-align: center;
@@ -58,7 +58,7 @@ const onChange = (index: number, e: Event) => {
 
 .amida-item input:focus {
     outline: none;
-    border-color: #d4af37;
-    box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+    border-color: var(--color-gold);
+    box-shadow: 0 0 10px rgba(var(--color-gold-rgb), 0.5);
 }
 </style>

@@ -59,7 +59,8 @@ const handleStart = () => {
 
 <style scoped>
 .setup-panel {
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--color-panel-strong);
+    border: 1px solid var(--color-panel-border);
     padding: 50px 50px;
     border-radius: 15px;
     text-align: center;
@@ -99,7 +100,7 @@ const handleStart = () => {
 .input-group label {
     font-weight: bold;
     font-size: 2.5rem;
-    color: #d4af37;
+    color: var(--color-gold);
 }
 
 .input-group input {
@@ -116,12 +117,12 @@ const handleStart = () => {
 .start-btn {
     padding: 20px 60px;
     font-size: 3rem;
-    background: #d4af37;
+    background: var(--color-gold);
     border: none;
     border-radius: 35px;
     cursor: pointer;
     font-weight: bold;
-    color: #1a472a;
+    color: var(--color-on-gold);
     transition: transform 0.2s;
 }
 

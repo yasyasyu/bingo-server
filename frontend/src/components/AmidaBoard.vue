@@ -378,7 +378,7 @@ const getLabel = (index: number) => `No${index + 1}`
     border-radius: 5px;
     border: none;
     background: transparent;
-    color: #d4af37;
+    color: var(--color-gold);
     font-weight: bold;
     cursor: pointer;
     transition: all 0.3s;
@@ -392,7 +392,7 @@ const getLabel = (index: number) => `No${index + 1}`
 .choice-btn:hover {
     transform: translateX(-50%) scale(1.2);
     background: transparent;
-    text-shadow: 0 0 10px rgba(212, 175, 55, 0.8);
+    text-shadow: 0 0 10px rgba(var(--color-gold-rgb), 0.8);
 }
 
 .choice-btn.active {
@@ -410,7 +410,7 @@ const getLabel = (index: number) => `No${index + 1}`
 }
 
 .amida-canvas {
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--color-board);
     border-radius: 10px;
     margin-bottom: 10px;
 }
@@ -442,8 +442,8 @@ const getLabel = (index: number) => `No${index + 1}`
 }
 
 .result-item.highlight {
-    background: #d4af37;
-    color: #1a472a;
+    background: var(--color-gold);
+    color: var(--color-on-gold);
     font-weight: bold;
     transform: translateX(-50%) scale(1.1);
 }
@@ -485,12 +485,12 @@ const getLabel = (index: number) => `No${index + 1}`
 
 .prize-number {
     font-size: 1.5rem;
-    color: #d4af37;
+    color: var(--color-gold);
     /* margin-bottom: 5px; */
     font-weight: bold;
 }
 
 .result-item.highlight .prize-number {
-    color: #1a472a;
+    color: var(--color-on-gold);
 }
 </style>

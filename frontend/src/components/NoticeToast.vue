@@ -43,13 +43,13 @@ const { notices, dismiss } = useNotice()
 }
 
 .notice.error {
-    background: rgba(196, 30, 58, 0.95);
+    background: rgba(var(--color-red-rgb), 0.95);
     border: 2px solid #ffb3c1;
 }
 
 .notice.info {
     background: rgba(26, 71, 42, 0.95);
-    border: 2px solid #d4af37;
+    border: 2px solid var(--color-gold);
 }
 
 .notice-enter-active,

@@ -15,7 +15,8 @@ defineProps<{
 
 <style scoped>
 .history {
-    background: rgba(0, 0, 0, 0.3);
+    background: var(--color-panel);
+    border: 1px solid var(--color-panel-border);
     padding: 10px;
     border-radius: 15px;
     width: 86%;
@@ -25,7 +26,8 @@ defineProps<{
 .history h3 {
     margin-top: 0;
     text-align: center;
-    color: #d4af37;
+    color: var(--color-gold);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
 }
 
 .history-list {
@@ -37,7 +39,7 @@ defineProps<{
 
 .history-item {
     background: white;
-    color: #1a472a;
+    color: var(--color-on-gold);
     width: 100px;
     height: 100px;
     border-radius: 50%;

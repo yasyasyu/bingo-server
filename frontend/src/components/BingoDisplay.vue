@@ -34,9 +34,9 @@ const shouldAnimate = () => !props.isSpinning && props.currentNumber !== null
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 10px solid #c41e3a;
+    border: 10px solid var(--color-red);
     /* Christmas Red */
-    box-shadow: 0 0 30px rgba(196, 30, 58, 0.5);
+    box-shadow: 0 0 30px rgba(var(--color-red-rgb), 0.5);
     margin-bottom: 30px;
     background-image: radial-gradient(circle, #fff 0%, #eee 100%);
 }
@@ -44,13 +44,13 @@ const shouldAnimate = () => !props.isSpinning && props.currentNumber !== null
 .number-display {
     font-size: 26rem;
     font-weight: bold;
-    color: #c41e3a;
+    color: var(--color-red);
 }
 
 .text-display {
     font-size: 6rem;
     font-weight: bold;
-    color: #c41e3a;
+    color: var(--color-red);
     text-shadow: 2px 2px 2px #fff;
 }
 

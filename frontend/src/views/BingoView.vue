@@ -99,9 +99,9 @@ const rightIndices = computed(() =>
     position: absolute;
     top: 20px;
     right: 20px;
-    background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(212, 175, 55, 0.5);
-    color: #d4af37;
+    background: var(--color-panel-strong);
+    border: 1px solid rgba(var(--color-gold-rgb), 0.5);
+    color: var(--color-gold);
     padding: 8px 15px;
     border-radius: 5px;
     cursor: pointer;
@@ -111,13 +111,13 @@ const rightIndices = computed(() =>
 }
 
 .settings-toggle:hover {
-    background: rgba(0, 0, 0, 0.6);
-    border-color: #d4af37;
+    background: var(--color-panel-strong-hover);
+    border-color: var(--color-gold);
 }
 
 .title {
     font-size: 3rem;
-    color: #d4af37;
+    color: var(--color-gold);
     /* Gold */
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     margin-bottom: 20px;
@@ -139,7 +139,8 @@ const rightIndices = computed(() =>
     flex-direction: column;
     justify-content: center;
     padding: 25px;
-    background: rgba(0, 0, 0, 0.2);
+    background: var(--color-panel);
+    border: 1px solid var(--color-panel-border);
     border-radius: 15px;
 }
 
@@ -169,7 +170,9 @@ const rightIndices = computed(() =>
     bottom: 35px;
     right: 10px;
     font-size: 1.5rem;
-    color: rgba(255, 255, 255, 0.5);
+    /* 明るい背景でも読めるように、白を濃くして影を付ける */
+    color: rgba(255, 255, 255, 0.85);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
     font-family: monospace;
     max-width: 40vw;
     text-align: right;
