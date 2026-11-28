@@ -16,6 +16,14 @@ vi.mock('../services/amidaApi', () => ({
     },
 }))
 
+vi.mock('../services/bingoApi', () => ({
+    bingoApi: {
+        getState: vi.fn(async () => ({ history: [], seed: 1 })),
+        draw: vi.fn(),
+        reset: vi.fn(),
+    },
+}))
+
 vi.mock('../composables/useAudio', () => ({
     useAudio: () => ({ playBeep: vi.fn(), playWin: vi.fn(), resumeAudioContext: vi.fn() }),
 }))

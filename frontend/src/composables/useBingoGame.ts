@@ -10,8 +10,31 @@ const isSpinning = ref(false)
 const seed = ref<number | null>(null)
 const isSoundEnabled = ref(true)
 
+const INITIAL_TEXT = 'Merry Christmas!'
+
 export function useBingoGame() {
     const { playBeep, playWin, resumeAudioContext } = useAudio()
+
+    /**
+     * サーバーに残っている状態 (履歴・シード) を画面に反映する
+     *
+     * ブラウザを再読み込みしたり、サーバーを再起動したりしても、続きから表示できるようにします。
+     * 演出中は何もしません。
+     */
+    const restoreState = async () => {
+        if (isSpinning.value) return
+        try {
+            const data = await bingoApi.getState()
+            if (isSpinning.value) return
+            seed.value = data.seed
+            history.value = data.history
+            const last = data.history[data.history.length - 1] ?? null
+            currentNumber.value = last
+            displayText.value = last ?? INITIAL_TEXT
+        } catch (e) {
+            console.error('Failed to restore bingo state:', e)
+        }
+    }
 
     const resetGame = async () => {
         if (!confirm('本当にリセットしますか？')) return
@@ -19,7 +42,7 @@ export function useBingoGame() {
             const data = await bingoApi.reset()
             seed.value = data.seed
             currentNumber.value = null
-            displayText.value = 'Merry Christmas!'
+            displayText.value = INITIAL_TEXT
             history.value = []
         } catch (e) {
             console.error(e)
@@ -101,6 +124,7 @@ export function useBingoGame() {
         seed,
         spin,
         resetGame,
+        restoreState,
         isSoundEnabled
     }
 }

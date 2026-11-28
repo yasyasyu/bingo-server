@@ -15,6 +15,7 @@ const {
     seed,
     spin,
     resetGame,
+    restoreState,
     isSoundEnabled
 } = useBingoGame()
 
@@ -22,6 +23,8 @@ const { items, prizeCount, isLoading: isAmidaLoading, error: amidaError, fetchAm
 const showAmidaSettings = ref(false)
 
 onMounted(() => {
+    // 再読み込みしても、サーバーに残っている履歴から続きを表示する
+    restoreState()
     fetchAmida()
 })
 

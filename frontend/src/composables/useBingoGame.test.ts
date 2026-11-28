@@ -108,6 +108,24 @@ describe('useBingoGame', () => {
         expect(window.alert).toHaveBeenCalled()
     })
 
+    it('restoreStateでサーバーの履歴と最後の番号を表示すること', async () => {
+        vi.mocked(bingoApi.getState).mockResolvedValue({ history: [3, 9, 27], seed: 5 })
+        const { restoreState, history, currentNumber, displayText, seed } = useBingoGame()
+        await restoreState()
+        expect(history.value).toEqual([3, 9, 27])
+        expect(currentNumber.value).toBe(27)
+        expect(displayText.value).toBe(27)
+        expect(seed.value).toBe(5)
+    })
+
+    it('restoreStateで履歴が空なら初期表示にすること', async () => {
+        vi.mocked(bingoApi.getState).mockResolvedValue({ history: [], seed: 5 })
+        const { restoreState, currentNumber, displayText } = useBingoGame()
+        await restoreState()
+        expect(currentNumber.value).toBeNull()
+        expect(displayText.value).toBe('Merry Christmas!')
+    })
+
     it('resetGameを実行すると状態が初期化されること', async () => {
         vi.mocked(bingoApi.reset).mockResolvedValue({ history: [], seed: 1 })
         const { resetGame, currentNumber, displayText, history } = useBingoGame()

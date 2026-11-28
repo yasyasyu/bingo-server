@@ -60,10 +60,16 @@ release/
     │     └─ それ以外  → dist/ の画面 (どの URL でも index.html を返す)
     ├── dist/
     ├── config.toml
-    └── seeds.txt    (任意)
+    ├── seeds.txt    (任意)
+    └── data/        (起動すると自動で作られる。抽選履歴などの保存先)
 
 [同じ LAN の端末] ── http://<PC の IP>:3000/ ──▶ backend.exe
 ```
+
+### 状態の保存 (`data/` フォルダ)
+
+抽選履歴とあみだくじの参加者名は、`config.toml` と同じフォルダ（無ければ exe と同じフォルダ）の `data/` に自動で保存されます。
+`backend.exe` を再起動すると続きから再開します。完全に初期化したいときは、画面の RESET を押すか、`data/` を削除してください。
 
 ## 4. 動作確認のチェックリスト
 

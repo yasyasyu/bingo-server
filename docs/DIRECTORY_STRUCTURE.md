@@ -21,6 +21,7 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | :--- | :--- |
 | `Cargo.toml` | 依存関係の定義ファイル (package.jsonのようなもの) |
 | `src/main.rs` | **エントリーポイント**。設定・シードの読み込み、`dist` の検出、サーバーの起動を行います。 |
+| `src/persistence.rs` | **状態の保存**。ビンゴ・あみだくじの状態を `data/*.json` に保存・復元します。 |
 | `src/config.rs` | **設定**。`config.toml` の読み込み、値の範囲チェック、シードの計算を行います。 |
 | `src/lib.rs` | **ルーティング**。`/api` の API と、`dist` の静的ファイル配信を組み立てます（`build_router`, `build_app`）。 |
 | `src/error.rs` | **エラー**。API のエラー (`ApiError`) を `{ "error": ... }` とステータスコードに変換します。 |
@@ -32,6 +33,7 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | `config.example.toml` | 設定ファイルのサンプル。`config.toml` にコピーして使います。 |
 | `config.toml` | 設定ファイル（Git管理外）。 |
 | `seeds.txt` | 乱数シード設定ファイル（Git管理外）。 |
+| `data/` | 状態の保存先（Git管理外。起動時に自動で作られる）。 |
 
 ## 📂 フロントエンド (`frontend/`)
 

@@ -73,6 +73,9 @@ pub async fn get_bingo(State(state): State<AppState>) -> Json<BingoStateResponse
 pub async fn draw(State(state): State<AppState>) -> Json<DrawResponse> {
     let mut game = state.game.lock().unwrap();
     let number = game.get_next_number();
+    if number.is_some() {
+        state.save_bingo(&game);
+    }
     Json(DrawResponse {
         number,
         history: game.history.clone(),
@@ -86,6 +89,7 @@ pub async fn draw(State(state): State<AppState>) -> Json<DrawResponse> {
 pub async fn reset_game(State(state): State<AppState>) -> Json<BingoStateResponse> {
     let mut game = state.game.lock().unwrap();
     game.reset();
+    state.save_bingo(&game);
     Json(BingoStateResponse {
         history: game.history.clone(),
         seed: state.seed,
@@ -112,6 +116,7 @@ pub async fn put_amida(
 ) -> Result<Json<AmidaResponse>, ApiError> {
     let mut amida = state.amida.lock().unwrap();
     amida.update(req.guests)?;
+    state.save_amida(&amida);
     Ok(Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,

@@ -35,7 +35,13 @@ async fn main() {
 
     // 初期状態の作成
     // アプリケーション全体で共有される状態（ビンゴ、あみだくじ）を初期化します。
-    let state = AppState::new(config, seed.seed);
+    // 前回の状態が data/ に保存されていれば、続きから再開します。
+    let data_dir = loaded.base_dir.join("data");
+    println!("data: {}", data_dir.display());
+    let (state, notes) = AppState::restore(config, seed.seed, data_dir);
+    for note in &notes {
+        println!("  {note}");
+    }
 
     // フロントエンド (dist) も同じサーバーから配信する
     let dist = find_dist_dir();
