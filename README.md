@@ -80,6 +80,21 @@ file = "seeds.txt"     # シードを決めるファイル (各行の数値を�
 - 環境変数 `BINGO_PORT` でポート番号を上書きできます。
 - 以前の `prize.txt` も、`config.toml` が無い場合に限り景品数として読み込みます（`config.toml` への移行をおすすめします）。
 
+## 🧪 テスト
+
+```bash
+# バックエンド (ドメイン・設定・保存・API 全体)
+cd backend
+cargo test
+
+# フロントエンド
+cd frontend
+npm run test:run     # vitest (1回だけ実行)
+npm run typecheck    # vue-tsc による型チェック
+```
+
+> Windows の Git Bash で `cd /c/...` から vitest を実行すると、パスが小文字の `c:/` になって `No test suite found` になることがあります。PowerShell から実行してください。
+
 ## 🛠️ 技術スタック
 - **Backend**: Rust, Axum, Tokio
 - **Frontend**: Vue.js 3, TypeScript, Vite
