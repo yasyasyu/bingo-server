@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { RouterLink, RouterView } from 'vue-router'
 import SnowEffect from './components/SnowEffect.vue'
+import NoticeToast from './components/NoticeToast.vue'
+import { useConnection } from './composables/useConnection'
+
+// サーバーとの接続を 10 秒ごとに確認し、切れていたらナビゲーションバーに表示する
+const { isConnected } = useConnection()
 </script>
 
 <template>
@@ -9,7 +14,9 @@ import SnowEffect from './components/SnowEffect.vue'
     <nav class="nav-bar">
       <RouterLink to="/" class="nav-link">Bingo</RouterLink>
       <RouterLink to="/amida" class="nav-link">Amidakuji</RouterLink>
+      <span v-if="!isConnected" class="connection-lost" title="backend.exe が起動しているか確認してください">● 未接続</span>
     </nav>
+    <NoticeToast />
 
     <main class="main-content">
       <RouterView />
@@ -36,6 +43,7 @@ body {
 }
 
 .nav-bar {
+  position: relative;
   display: flex;
   justify-content: center;
   gap: 20px;
@@ -57,6 +65,15 @@ body {
 .nav-link:hover, .nav-link.router-link-active {
   color: #d4af37;
   background-color: rgba(255, 255, 255, 0.1);
+}
+
+.connection-lost {
+  position: absolute;
+  right: 20px;
+  align-self: center;
+  color: #ff6b81;
+  font-weight: bold;
+  font-size: 1.1rem;
 }
 
 .main-content {

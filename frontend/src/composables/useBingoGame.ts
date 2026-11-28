@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { useAudio } from './useAudio'
+import { useNotice } from './useNotice'
 import { bingoApi, type DrawResponse } from '../services/bingoApi'
 
 // Global State
@@ -14,6 +15,7 @@ const INITIAL_TEXT = 'Merry Christmas!'
 
 export function useBingoGame() {
     const { playBeep, playWin, resumeAudioContext } = useAudio()
+    const { notifyError } = useNotice()
 
     /**
      * サーバーに残っている状態 (履歴・シード) を画面に反映する
@@ -33,6 +35,7 @@ export function useBingoGame() {
             displayText.value = last ?? INITIAL_TEXT
         } catch (e) {
             console.error('Failed to restore bingo state:', e)
+            notifyError(e)
         }
     }
 
@@ -45,7 +48,8 @@ export function useBingoGame() {
             displayText.value = INITIAL_TEXT
             history.value = []
         } catch (e) {
-            console.error(e)
+            console.error('Failed to reset game:', e)
+            notifyError(e)
         }
     }
 
@@ -63,7 +67,7 @@ export function useBingoGame() {
             // 演出中は isSpinning を true のままにするので、エラーのときだけ戻す
             console.error('Failed to draw next number:', e)
             isSpinning.value = false
-            alert('サーバーエラーです')
+            notifyError(e)
             return
         }
 

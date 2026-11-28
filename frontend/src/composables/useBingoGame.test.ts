@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useBingoGame } from './useBingoGame'
 import { bingoApi } from '../services/bingoApi'
+import { ApiError } from '../services/http'
+import { useNotice } from './useNotice'
 
 // モックの定義
 vi.mock('../services/bingoApi', () => ({
@@ -21,8 +23,6 @@ vi.mock('./useAudio', () => ({
 
 // window.confirm のモック
 window.confirm = vi.fn(() => true)
-// window.alert のモック
-window.alert = vi.fn()
 
 describe('useBingoGame', () => {
     beforeEach(() => {
@@ -98,14 +98,17 @@ describe('useBingoGame', () => {
     })
 
     it('抽選APIが失敗したらロックを解除してエラーを知らせること', async () => {
-        vi.mocked(bingoApi.draw).mockRejectedValue(new Error('network'))
+        vi.mocked(bingoApi.draw).mockRejectedValue(new ApiError(0, 'サーバーに接続できません'))
         vi.spyOn(console, 'error').mockImplementation(() => {})
 
         const { spin, isSpinning } = useBingoGame()
         await spin()
 
         expect(isSpinning.value).toBe(false)
-        expect(window.alert).toHaveBeenCalled()
+        // alert で画面を止めず、通知で知らせる
+        const { notices } = useNotice()
+        expect(notices.value.map(n => n.text)).toContain(
+            'サーバーに接続できません。backend.exe が起動しているか確認してください')
     })
 
     it('restoreStateでサーバーの履歴と最後の番号を表示すること', async () => {

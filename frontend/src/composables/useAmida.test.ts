@@ -25,7 +25,7 @@ describe('useAmida', () => {
         const { prizeCount, error, isLoading, fetchAmida } = useAmida()
         await fetchAmida()
         expect(prizeCount.value).toBe(0)
-        expect(error.value).toBe('サーバーに接続できません')
+        expect(error.value).toBe('サーバーに接続できません。backend.exe が起動しているか確認してください')
         expect(isLoading.value).toBe(false)
     })
 

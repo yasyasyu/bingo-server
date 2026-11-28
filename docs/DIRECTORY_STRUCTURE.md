@@ -50,6 +50,7 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | ├── `BingoHistory.vue` | 抽選履歴のリスト表示 |
 | ├── `SnowEffect.vue` | 背景の雪のアニメーション |
 | ├── `AmidaSetup.vue` | あみだくじ設定（名前入力）フォーム |
+| ├── `NoticeToast.vue` | 画面上部中央の通知（エラーなど）表示 |
 | ├── `AmidaNameInputs.vue` | ビンゴ画面の左右パネルに出す参加者名の入力欄 |
 | └── `AmidaBoard.vue` | あみだくじ描画・アニメーション・結果表示 |
 | `src/views/` | **ページコンポーネント**。ルーティングに対応する画面全体。 |
@@ -59,6 +60,8 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | ├── `useBingoGame.ts` | ゲームの進行管理、状態保持、API呼び出しの制御 |
 | ├── `useAmida.ts` | あみだくじのデータ取得・更新ロジック |
 | ├── `useAmidaGame.ts` | あみだくじの線生成・アニメーション計算ロジック |
+| ├── `useNotice.ts` | アプリ全体で共有する通知とエラー文言 |
+| ├── `useConnection.ts` | サーバーとの接続状態の定期確認 (`GET /api/health`) |
 | ├── `audioContext.ts` | アプリ全体で共有する `AudioContext` |
 | ├── `useAudio.ts` | ビンゴ用効果音（ビープ、ファンファーレ）の再生制御 |
 | └── `useDrumRoll.ts` | あみだくじ用効果音（ドラムロール、シンバル）の再生制御 |

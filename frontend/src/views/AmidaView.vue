@@ -5,6 +5,7 @@ import { useAmida } from '../composables/useAmida'
 import { useAmidaGame } from '../composables/useAmidaGame'
 import AmidaSetup from '../components/AmidaSetup.vue'
 import AmidaBoard from '../components/AmidaBoard.vue'
+import { useNotice } from '../composables/useNotice'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,6 +17,7 @@ const {
     generateAmida,
     calculatePrizes
 } = useAmidaGame()
+const { notify } = useNotice()
 
 // Setup Mode State
 const inputItems = ref<string[]>([])
@@ -63,7 +65,7 @@ const handleSubmit = async () => {
         router.push('/amida/result')
     } else {
         // 未入力の参加者がいるときは、サーバーのメッセージ (例: 「未入力の参加者があります: C, F」) を出す
-        alert(error.value ?? '全員の名前を入力してから開始してください')
+        notify(error.value ?? '全員の名前を入力してから開始してください')
     }
 }
 
@@ -77,6 +79,7 @@ const updatePrizes = async () => {
     if (results) {
         calculatePrizes(results)
     } else {
+        if (error.value) notify(error.value)
         router.replace('/amida')
     }
 }
