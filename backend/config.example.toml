@@ -8,6 +8,10 @@
 # 待ち受けるポート番号
 port = 3000
 
+# true にすると、起動時の表示を「読み込んだシード」と警告・エラーだけにする
+# (コマンドラインの backend.exe --quiet と同じ)
+quiet = false
+
 [bingo]
 # ビンゴの最大数 (1〜max_number の数字を抽選する)。1〜255
 max_number = 75

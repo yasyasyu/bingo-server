@@ -34,6 +34,12 @@ cargo run --release
 
 サーバーはデフォルトで `0.0.0.0:3000` でリッスンします。
 
+起動時の表示を、読み込んだシードと警告・エラーだけにしたいときは `--quiet`（`-q`）を付けます（`config.toml` の `quiet = true` と同じ）。
+
+```bash
+cargo run -- --quiet
+```
+
 ### 設定ファイル (`config.toml`)
 
 `config.example.toml` を `config.toml` にコピーして使います。`cargo run` の場合は `backend/` 直下に置きます。

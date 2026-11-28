@@ -202,12 +202,12 @@ impl AppState {
 fn discard(path: &Path, reason: &str) -> String {
     match persistence::backup(path) {
         Ok(bak) => format!(
-            "{} は使えないため新しく始めます ({reason})。古いファイルは {} に残しました",
+            "警告: {} は使えないため新しく始めます ({reason})。古いファイルは {} に残しました",
             path.display(),
             bak.display()
         ),
         Err(e) => format!(
-            "{} は使えないため新しく始めます ({reason})。退避にも失敗しました: {e}",
+            "警告: {} は使えないため新しく始めます ({reason})。退避にも失敗しました: {e}",
             path.display()
         ),
     }

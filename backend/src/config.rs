@@ -44,6 +44,8 @@ pub const AMIDA_STEP_MS_RANGE: std::ops::RangeInclusive<u32> = 10..=1_000;
 pub struct Config {
     /// 待ち受けるポート番号
     pub port: u16,
+    /// true なら、起動時の表示を読み込んだシードと警告・エラーだけにする (`--quiet` と同じ)
+    pub quiet: bool,
     pub bingo: BingoConfig,
     pub amida: AmidaConfig,
     pub seed: SeedConfig,
@@ -120,6 +122,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             port: 3000,
+            quiet: false,
             bingo: BingoConfig::default(),
             amida: AmidaConfig::default(),
             seed: SeedConfig::default(),
@@ -437,6 +440,12 @@ mod tests {
         let text = include_str!("../config.example.toml");
         let c = Config::from_toml(text).unwrap();
         assert_eq!(c, Config::default());
+    }
+
+    #[test]
+    fn quiet_option() {
+        assert!(!Config::default().quiet);
+        assert!(Config::from_toml("quiet = true\n").unwrap().quiet);
     }
 
     #[test]

@@ -77,6 +77,10 @@ release/
 [同じ LAN の端末] ── http://<PC の IP>:3000/ ──▶ backend.exe
 ```
 
+### 起動時の表示を減らす
+
+`config.toml` に `quiet = true` を書くか、`backend.exe --quiet` で起動すると、読み込んだシードと警告・エラーだけを表示します。
+
 ### 状態の保存 (`data/` フォルダ)
 
 抽選履歴とあみだくじの参加者名は、`config.toml` と同じフォルダ（無ければ exe と同じフォルダ）の `data/` に自動で保存されます。
