@@ -28,22 +28,40 @@ watch(isSoundEnabled, (enabled) => {
     }
 })
 
-// ボードは 1400px 幅の固定レイアウトで描くので、表示できる大きさに合わせて縮める。
-// (そのままだと高さが約 1160px あり、1080p の画面でも番号ボタンや名前が画面外に切れていた)
+// ボードの大きさ
+// - 高さは固定 (番号ボタン + キャンバス 800px + 名前の欄)。表示できる高さに合わせて transform で縮める
+//   (そのままだと高さが約 1110px あり、1080p の画面でも番号ボタンや名前が画面外に切れていた)
+// - 幅は画面の縦横比に合わせて広げる。横長の画面でも左右に余白を残さず、縦線の間隔 (= 名前の欄) を広く取る
 // transform で縮めるので、キャンバスの線と番号ボタン・名前の位置関係は崩れない。
+const MIN_BOARD_WIDTH = 1400
+const MAX_BOARD_WIDTH = 2600
+// 画面の左右に残す余白の割合 (右下の Sound / RESET ボタンと名前が重ならないように)
+const SIDE_MARGIN_RATIO = 0.1
+
 const fitRef = ref<HTMLElement | null>(null)
 const panelRef = ref<HTMLElement | null>(null)
 const scale = ref(1)
+const boardWidth = ref(MIN_BOARD_WIDTH)
 let resizeObserver: ResizeObserver | null = null
 
 const updateScale = () => {
     const fit = fitRef.value
     const panel = panelRef.value
-    if (!fit || !panel || panel.offsetWidth === 0 || panel.offsetHeight === 0) return
-    // 大きい画面では拡大しない (キャンバスがぼやけるため)
-    const s = Math.min(fit.clientWidth / panel.offsetWidth, fit.clientHeight / panel.offsetHeight, 1)
+    if (!fit || !panel || fit.clientWidth === 0 || panel.offsetHeight === 0) return
+    // 高さに合わせた縮小率 (大きい画面では拡大しない。キャンバスがぼやけるため)
+    const heightScale = Math.min(fit.clientHeight / panel.offsetHeight, 1)
+    // その縮小率で、画面の幅いっぱいになるボードの幅
+    const width = Math.round((fit.clientWidth * (1 - SIDE_MARGIN_RATIO)) / heightScale)
+    boardWidth.value = Math.max(MIN_BOARD_WIDTH, Math.min(MAX_BOARD_WIDTH, width))
+    // 狭い画面では幅で縮小率が決まる
+    const s = Math.min(fit.clientWidth / boardWidth.value, heightScale)
     scale.value = s > 0 ? s : 1
 }
+
+// 幅が変わるとキャンバスが消えるので描き直す
+watch(boardWidth, () => {
+    nextTick(() => drawAmida())
+})
 
 onMounted(() => {
     updateScale()
@@ -57,10 +75,8 @@ onUnmounted(() => {
     resizeObserver?.disconnect()
 })
 
-// ボードの幅 (キャンバス・番号ボタン・名前の欄で共通)
-const BOARD_WIDTH = 1400
 // 名前の欄の幅。縦線の間隔より少し狭くして、隣の名前と重ならないようにする
-const nameWidth = computed(() => BOARD_WIDTH / (count.value + 1) - 8)
+const nameWidth = computed(() => boardWidth.value / (count.value + 1) - 8)
 // 欄の左右の余白 (padding 5px × 2) を除いた幅に収める
 const nameStyle = (name: string) => ({ fontSize: `${fitNameFontSize(name, nameWidth.value - 10)}px` })
 
@@ -281,7 +297,8 @@ const getLabel = (index: number) => `No${index + 1}`
 
 <template>
     <div ref="fitRef" class="board-fit">
-        <div ref="panelRef" class="game-panel" :style="{ transform: `translateX(-50%) scale(${scale})` }">
+        <div ref="panelRef" class="game-panel"
+            :style="{ width: `${boardWidth}px`, transform: `translateX(-50%) scale(${scale})` }">
             <div class="start-buttons">
                 <button v-for="i in count" :key="i" @click="startAnimation(i - 1)"
                     :disabled="isAnimating || usedStartIndices.has(i - 1)" class="choice-btn"
@@ -291,7 +308,7 @@ const getLabel = (index: number) => `No${index + 1}`
                 </button>
             </div>
 
-            <canvas ref="canvasRef" width="1400" height="800" class="amida-canvas"></canvas>
+            <canvas ref="canvasRef" :width="boardWidth" height="800" class="amida-canvas"></canvas>
 
             <div class="results-row">
                 <div v-for="i in count" :key="i" class="result-item" :class="{ highlight: lastResultIndices.has(i - 1) }"
@@ -336,12 +353,12 @@ const getLabel = (index: number) => `No${index + 1}`
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 1400px;
+    width: 100%;
 }
 
 .start-buttons {
     position: relative;
-    width: 1400px;
+    width: 100%;
     height: 80px;
     margin-top: 10px;
 }
@@ -397,7 +414,7 @@ const getLabel = (index: number) => `No${index + 1}`
 
 .results-row {
     position: relative;
-    width: 1400px;
+    width: 100%;
     height: 200px;
     margin-top: 10px;
 }
