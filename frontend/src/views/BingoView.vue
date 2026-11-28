@@ -6,6 +6,7 @@ import BingoDisplay from '../components/BingoDisplay.vue'
 import BingoControls from '../components/BingoControls.vue'
 import BingoHistory from '../components/BingoHistory.vue'
 import AmidaNameInputs from '../components/AmidaNameInputs.vue'
+import { formatSeed } from '../utils/seed'
 
 const {
     currentNumber,
@@ -78,7 +79,7 @@ const rightIndices = computed(() =>
             <BingoControls :is-spinning="isSpinning" v-model:is-sound-enabled="isSoundEnabled" @reset="resetGame" />
         </div>
 
-        <div v-if="seed" class="seed-display">Seed: {{ seed }}</div>
+        <div v-if="seed" class="seed-display" :title="seed">Seed: {{ formatSeed(seed) }}</div>
     </div>
 </template>
 

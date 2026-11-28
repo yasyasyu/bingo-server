@@ -59,19 +59,20 @@ classDiagram
         +reset()
     }
 
-    class XorShift {
-        -u32 initial_state
-        -u32 state
-        +new(seed: u32) Self
-        +next() u32
-        +reset()
+    class Seed {
+        <<Struct>>
+        -[u8; 32] bytes
+        +from_numbers(numbers) Seed
+        +to_hex() String
+        +rng_key(stream: u32) Vec~u32~
     }
 
     class MersenneTwister {
-        -u32 initial_seed
+        -Init init
         -u32[624] mt
         -usize index
         +new(seed: u32) Self
+        +from_key(key: &[u32]) Self
         +next() u32
         +reset()
     }
@@ -158,8 +159,8 @@ classDiagram
     AppState o-- AmidaGame : Contains (Thread Safe)
     BingoGame o-- IRng : Depends on (DI)
     AmidaGame o-- IRng : Depends on (DI)
-    XorShift ..|> IRng : Implements
     MersenneTwister ..|> IRng : Implements
+    MersenneTwister ..> Seed : from_key(seed.rng_key(..))
 ```
 
 ## 3. バックエンド実装詳細
@@ -180,7 +181,7 @@ HTTPリクエストは非同期に並行処理されるため、アプリケー�
 
 テスト容易性と拡張性を高めるため、乱数生成器 (`IRng`) はトレイトとして定義され、ドメインロジック (`BingoGame`, `AmidaGame`) に注入されます。
 
-*   **本番環境**: `XorShift` や `MersenneTwister` などの実装を使用。
+*   **本番環境**: `MersenneTwister` を、`seeds.txt` から作った 256 ビットのシード (`Seed`) で初期化して使用。
 *   **テスト環境**: 固定の値を返すモックや、特定のシードで初期化された乱数生成器を使用することで、決定論的なテストが可能になります。
 
 ### 3.3. エラーハンドリング方針

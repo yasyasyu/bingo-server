@@ -33,7 +33,7 @@ describe('useAmida', () => {
         vi.mocked(amidaApi.fetchSettings).mockResolvedValueOnce({
             guests: new Array(11).fill(''),
             prize_count: 11,
-            seed: 1,
+            seed: '1',
         })
         const { prizeCount, items, error, isConfigured, fetchAmida } = useAmida()
         await fetchAmida()

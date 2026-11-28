@@ -4,7 +4,8 @@ import { request } from './http'
 export interface BingoState {
     /** これまでの抽選履歴 (古い順) */
     history: number[]
-    seed: number
+    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    seed: string
 }
 
 /** 抽選結果 */

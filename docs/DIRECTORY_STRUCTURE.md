@@ -31,7 +31,8 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | `src/domain.rs` | **ドメイン層**。`BingoGame`, `AmidaGame` 構造体など、純粋なビジネスロジック（抽選、リセット）を記述しています。Webフレームワークには依存しません。 |
 | `src/state.rs` | **状態管理**。アプリケーション全体で共有する状態 (`AppState`) を定義し、スレッドセーフに管理します。 |
 | `src/handlers.rs` | **インターフェース層**。HTTPリクエストを受け取り、ドメインロジックを実行してJSONレスポンスを返します。 |
-| `src/rng.rs` | **乱数生成**。乱数生成トレイト (`IRng`) と XorShift アルゴリズムの実装。 |
+| `src/rng.rs` | **乱数生成**。乱数生成トレイト (`IRng`) と Mersenne Twister (MT19937) の実装。配列での初期化 (`init_by_array`) に対応。 |
+| `src/seed.rs` | **シード**。`seeds.txt` の数を SHA-256 にかけて、256 ビットのシードを作ります。 |
 | `config.example.toml` | 設定ファイルのサンプル。`config.toml` にコピーして使います。 |
 | `config.toml` | 設定ファイル（Git管理外）。 |
 | `seeds.txt` | 乱数シード設定ファイル（Git管理外）。 |
@@ -59,6 +60,7 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | ├── `BingoView.vue` | ビンゴゲーム画面 |
 | ├── `AmidaView.vue` | あみだくじ画面（設定・ゲーム） |
 | └── `EntryView.vue` | スマホ用の名前入力ページ (`/entry`)。1人分ずつ保存し、ほかの端末の入力を自動で取り込む |
+| `src/utils/seed.ts` | シード (16 進数 64 桁) を画面に出す長さに縮める |
 | `src/composables/` | **ロジック層**。VueのComposition APIを使用した再利用可能なロジック。 |
 | ├── `useBingoGame.ts` | ゲームの進行管理、状態保持、API呼び出しの制御 |
 | ├── `useAmida.ts` | あみだくじのデータ取得・更新ロジック |

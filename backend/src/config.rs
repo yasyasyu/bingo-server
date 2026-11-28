@@ -16,6 +16,7 @@
 //!
 //! どの項目も省略でき、省略した項目はデフォルト値になります。
 
+use crate::seed::{normalize_number, Seed};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -86,11 +87,31 @@ pub struct AmidaConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SeedConfig {
-    /// シードを決めるファイル。各行の数値を掛け合わせる。
+    /// シードを決めるファイル。各行の数 (0 を含む正の整数) を SHA-256 にかける。
     /// 相対パスは config.toml のあるフォルダ (無ければ exe のフォルダ) から探す
     pub file: Option<PathBuf>,
-    /// シードを直接指定する場合の値 (指定すると file より優先する)
-    pub value: Option<u32>,
+    /// シードを直接指定する場合の値 (指定すると file より優先する)。
+    /// seeds.txt にこの数が1行だけ書いてあるのと同じ。桁の多い数は文字列 ("123…") で書く
+    pub value: Option<SeedValue>,
+}
+
+/// `seed.value` の書き方 (TOML の整数は 64 ビットまでなので、桁の多い数は文字列でも書ける)
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum SeedValue {
+    Int(i64),
+    Str(String),
+}
+
+impl SeedValue {
+    /// 0 を含む正の整数として正規化した文字列。読めなければ元の値を Err で返す
+    pub fn normalized(&self) -> Result<String, String> {
+        match self {
+            SeedValue::Int(n) if *n >= 0 => Ok(n.to_string()),
+            SeedValue::Int(n) => Err(n.to_string()),
+            SeedValue::Str(s) => normalize_number(s).ok_or_else(|| s.clone()),
+        }
+    }
 }
 
 impl Default for Config {
@@ -141,7 +162,7 @@ pub struct LoadedConfig {
 /// シードの計算結果
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SeedResult {
-    pub seed: u32,
+    pub seed: Seed,
     /// 起動時にログへ出すメッセージ (警告など)
     pub notes: Vec<String>,
 }
@@ -279,6 +300,13 @@ impl Config {
                 self.effects.amida_step_ms
             ));
         }
+        if let Some(value) = &self.seed.value {
+            if let Err(v) = value.normalized() {
+                errors.push(format!(
+                    "seed.value は 0 以上の整数で指定してください (今の値: {v})"
+                ));
+            }
+        }
         if self.port == 0 {
             errors.push("port は 1〜65535 の範囲で指定してください (今の値: 0)".to_string());
         }
@@ -291,28 +319,34 @@ impl Config {
 
     /// シード値を決める
     ///
-    /// `seed.value` があればそれを使い、無ければ `seed.file` の各行の数値を掛け合わせます。
-    /// ファイルが無い場合は 0 (乱数生成器のデフォルトのシード) になります。
+    /// `seed.value` があればそれを、無ければ `seed.file` の各行の数 (0 を含む正の整数、桁数の制限なし) を
+    /// SHA-256 にかけて、256 ビットのシードにします。
+    /// ファイルが無い場合は、数が1つも無いものとして決まったシードになります。
     pub fn resolve_seed(&self, base_dir: &Path) -> SeedResult {
-        if let Some(value) = self.seed.value {
+        if let Some(value) = &self.seed.value {
+            // validate で確認済みだが、念のため読めない値は「数が無い」扱いにする
+            let numbers: Vec<String> = value.normalized().ok().into_iter().collect();
             return SeedResult {
-                seed: value,
-                notes: vec![format!("seed.value の値 {value} をシードに使います")],
+                seed: Seed::from_numbers(&numbers),
+                notes: vec![format!(
+                    "seed.value の値 {} をシードに使います",
+                    numbers.first().map(String::as_str).unwrap_or("?")
+                )],
             };
         }
         let Some(file) = &self.seed.file else {
             return SeedResult {
-                seed: 0,
-                notes: vec!["シードの指定が無いため、デフォルトのシードを使います".to_string()],
+                seed: Seed::from_numbers::<&str>(&[]),
+                notes: vec!["シードの指定が無いため、決まったシードを使います".to_string()],
             };
         };
 
         let candidates = [base_dir.join(file), file.clone()];
         let Some(path) = candidates.iter().find(|p| p.is_file()) else {
             return SeedResult {
-                seed: 0,
+                seed: Seed::from_numbers::<&str>(&[]),
                 notes: vec![format!(
-                    "警告: {} が見つからないため、デフォルトのシードを使います",
+                    "警告: {} が見つからないため、決まったシードを使います",
                     file.display()
                 )],
             };
@@ -326,9 +360,9 @@ impl Config {
                 result
             }
             Err(e) => SeedResult {
-                seed: 0,
+                seed: Seed::from_numbers::<&str>(&[]),
                 notes: vec![format!(
-                    "警告: {} を読み込めません ({e})。デフォルトのシードを使います",
+                    "警告: {} を読み込めません ({e})。決まったシードを使います",
                     path.display()
                 )],
             },
@@ -338,31 +372,33 @@ impl Config {
 
 /// シードファイルの中身からシードを計算する
 ///
-/// 各行の数値を掛け合わせます (オーバーフローしてもラップアラウンドする)。
-/// 数値として読めない行は飛ばし、警告を出します。
+/// 各行の数 (0 を含む正の整数、桁数の制限なし) を、書いてある順に SHA-256 にかけます。
+/// 数として読めない行 (負の数・小数・文字など) は飛ばし、警告を出します。空の行は無視します。
 pub fn seed_from_str(text: &str) -> SeedResult {
-    let mut seed: u32 = 1;
+    let mut numbers = Vec::new();
     let mut notes = Vec::new();
     for (i, line) in text.lines().enumerate() {
-        let line = line.trim();
-        if line.is_empty() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
             continue;
         }
-        match line.parse::<u32>() {
-            Ok(num) => seed = seed.wrapping_mul(num),
-            Err(_) => notes.push(format!(
-                "警告: シードファイルの {} 行目は数値として読めないため飛ばしました: [{line}]",
+        match normalize_number(trimmed) {
+            Some(n) => numbers.push(n),
+            None => notes.push(format!(
+                "警告: シードファイルの {} 行目は 0 以上の整数として読めないため飛ばしました: [{trimmed}]",
                 i + 1
             )),
         }
     }
-    if seed == 0 {
-        notes.push(
-            "警告: 掛け算の結果が 0 になったため、デフォルトのシードを使います (0 の行がないか確認してください)"
-                .to_string(),
-        );
+    if numbers.is_empty() {
+        notes.push("警告: シードファイルに数が1つも無いため、決まったシードを使います".to_string());
+    } else {
+        notes.push(format!("{} 個の数からシードを計算しました", numbers.len()));
     }
-    SeedResult { seed, notes }
+    SeedResult {
+        seed: Seed::from_numbers(&numbers),
+        notes,
+    }
 }
 
 #[cfg(test)]
@@ -448,32 +484,56 @@ bingo_spin_ms = 1500
     }
 
     #[test]
-    fn seed_is_product_of_lines() {
+    fn seed_uses_all_lines_in_order() {
         let r = seed_from_str("123\n456\n\n789\n");
-        assert_eq!(r.seed, 123u32.wrapping_mul(456).wrapping_mul(789));
-        assert!(r.notes.is_empty());
+        assert_eq!(r.seed, Seed::from_numbers(&["123", "456", "789"]));
+        assert!(r.notes.iter().all(|n| !n.contains("警告")), "{:?}", r.notes);
     }
 
     #[test]
     fn seed_skips_invalid_lines_with_warning() {
-        let r = seed_from_str("10\nabc\n3\n");
-        assert_eq!(r.seed, 30);
-        assert_eq!(r.notes.len(), 1);
+        let r = seed_from_str("10\nabc\n-3\n 007 \n");
+        assert_eq!(r.seed, Seed::from_numbers(&["10", "7"]));
+        assert_eq!(r.notes.iter().filter(|n| n.contains("警告")).count(), 2);
         assert!(r.notes[0].contains("2 行目"));
     }
 
     #[test]
-    fn seed_zero_line_warns() {
-        let r = seed_from_str("10\n0\n");
-        assert_eq!(r.seed, 0);
-        assert!(r.notes.iter().any(|n| n.contains("0 になった")));
+    fn seed_accepts_zero_and_huge_numbers() {
+        // 以前は 0 の行があると全体が 0 になり、u32 を超える数は読めなかった
+        let huge = "340282366920938463463374607431768211456"; // 2^128
+        let r = seed_from_str(&format!("0\n{huge}\n"));
+        assert_eq!(r.seed, Seed::from_numbers(&["0", huge]));
+        assert!(r.notes.iter().all(|n| !n.contains("警告")), "{:?}", r.notes);
+        assert_ne!(r.seed, seed_from_str(huge).seed);
+    }
+
+    #[test]
+    fn empty_seed_file_warns() {
+        let r = seed_from_str("\n\n");
+        assert_eq!(r.seed, Seed::from_numbers::<&str>(&[]));
+        assert!(r.notes.iter().any(|n| n.contains("1つも無い")));
     }
 
     #[test]
     fn seed_value_has_priority() {
-        let mut c = Config::default();
-        c.seed.value = Some(42);
-        assert_eq!(c.resolve_seed(Path::new(".")).seed, 42);
+        let c = Config::from_toml("[seed]\nvalue = 42\n").unwrap();
+        assert_eq!(c.resolve_seed(Path::new(".")).seed, Seed::from_value(42));
+        // 桁の多い数は文字列で書ける。seeds.txt に1行書いたのと同じ
+        let c = Config::from_toml("[seed]\nvalue = \"98765432109876543210\"\n").unwrap();
+        assert!(c.validate().is_ok());
+        assert_eq!(
+            c.resolve_seed(Path::new(".")).seed,
+            seed_from_str("98765432109876543210").seed
+        );
+    }
+
+    #[test]
+    fn seed_value_must_be_non_negative_integer() {
+        for toml in ["[seed]\nvalue = -1\n", "[seed]\nvalue = \"12a\"\n"] {
+            let c = Config::from_toml(toml).unwrap();
+            assert!(c.validate().unwrap_err().contains("seed.value"), "{toml}");
+        }
     }
 
     #[test]
@@ -481,16 +541,16 @@ bingo_spin_ms = 1500
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("seeds.txt"), "6\n7\n").unwrap();
         let r = Config::default().resolve_seed(dir.path());
-        assert_eq!(r.seed, 42);
+        assert_eq!(r.seed, Seed::from_numbers(&["6", "7"]));
     }
 
     #[test]
-    fn missing_seed_file_is_zero() {
+    fn missing_seed_file_uses_fixed_seed() {
         let dir = tempfile::tempdir().unwrap();
         let mut c = Config::default();
         c.seed.file = Some(PathBuf::from("no-such-seeds-file.txt"));
         let r = c.resolve_seed(dir.path());
-        assert_eq!(r.seed, 0);
+        assert_eq!(r.seed, Seed::from_numbers::<&str>(&[]));
         assert!(r.notes[0].contains("見つからない"));
     }
 

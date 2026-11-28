@@ -5,11 +5,11 @@ const server = vi.hoisted(() => ({ guests: ['', 'bob', ''] }))
 
 vi.mock('../services/amidaApi', () => ({
     amidaApi: {
-        fetchSettings: vi.fn(async () => ({ guests: [...server.guests], prize_count: 3, seed: 1 })),
+        fetchSettings: vi.fn(async () => ({ guests: [...server.guests], prize_count: 3, seed: '1' })),
         updateSettings: vi.fn(),
         updateGuest: vi.fn(async (index: number, name: string) => {
             server.guests[index] = name
-            return { guests: [...server.guests], prize_count: 3, seed: 1 }
+            return { guests: [...server.guests], prize_count: 3, seed: '1' }
         }),
         fetchResults: vi.fn(),
     },

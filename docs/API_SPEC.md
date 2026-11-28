@@ -76,14 +76,14 @@ curl http://localhost:3000/api/health
 ```json
 {
   "history": [5, 12, 42],
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
 | フィールド | 型 | 説明 |
 | :--- | :--- | :--- |
 | `history` | `array<integer>` | これまでに抽選された数字のリスト(古い順) |
-| `seed` | `integer` | 乱数生成に使用されているシード値 |
+| `seed` | `string` | 乱数生成に使用されているシード値 (256 ビット、16 進数 64 桁の文字列。JavaScript の数値に収まらないため文字列) |
 
 ---
 
@@ -96,7 +96,7 @@ curl http://localhost:3000/api/health
 {
   "number": 42,
   "history": [5, 12, 42],
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
@@ -105,7 +105,7 @@ curl http://localhost:3000/api/health
 {
   "number": null,
   "history": [5, 12, 42, ...],
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
@@ -113,7 +113,7 @@ curl http://localhost:3000/api/health
 | :--- | :--- | :--- |
 | `number` | `integer` \| `null` | 抽選された数字 (1-75)。出し切った場合は `null` |
 | `history` | `array<integer>` | これまでに抽選された数字のリスト(古い順) |
-| `seed` | `integer` | 乱数生成に使用されているシード値 |
+| `seed` | `string` | 乱数生成に使用されているシード値 (256 ビット、16 進数 64 桁の文字列。JavaScript の数値に収まらないため文字列) |
 
 ```bash
 curl -X POST http://localhost:3000/api/bingo/draw
@@ -130,7 +130,7 @@ curl -X POST http://localhost:3000/api/bingo/draw
 ```json
 {
   "history": [],
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
@@ -148,7 +148,7 @@ curl -X POST http://localhost:3000/api/bingo/reset
 {
   "guests": ["Alice", "", "Charlie", ...],
   "prize_count": 8,
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
@@ -156,7 +156,7 @@ curl -X POST http://localhost:3000/api/bingo/reset
 | :--- | :--- | :--- |
 | `guests` | `array<string>` | 参加者名のリスト。件数は常に `prize_count` と同じ。未入力の箇所は空文字 |
 | `prize_count` | `integer` | 景品(参加者)の数 |
-| `seed` | `integer` | 乱数生成に使用されているシード値 |
+| `seed` | `string` | 乱数生成に使用されているシード値 (256 ビット、16 進数 64 桁の文字列。JavaScript の数値に収まらないため文字列) |
 
 ---
 
@@ -229,7 +229,7 @@ curl -X PUT http://localhost:3000/api/amida/guests/2 -H "Content-Type: applicati
     { "guest": "Bob", "prize": 1 },
     ...
   ],
-  "seed": 123456789
+  "seed": "36c0e172cbe2139da96d95f99f31c41185c25f36b8a855e2842783d98168b1b5"
 }
 ```
 
@@ -238,7 +238,7 @@ curl -X PUT http://localhost:3000/api/amida/guests/2 -H "Content-Type: applicati
 | `pairs` | `array<object>` | 参加者と景品番号の組のリスト(参加者の入力順) |
 | `pairs[].guest` | `string` | 参加者名 |
 | `pairs[].prize` | `integer` | 景品番号(1 始まり) |
-| `seed` | `integer` | 乱数生成に使用されているシード値 |
+| `seed` | `string` | 乱数生成に使用されているシード値 (256 ビット、16 進数 64 桁の文字列。JavaScript の数値に収まらないため文字列) |
 
 **エラー**
 | ステータス | 条件 |

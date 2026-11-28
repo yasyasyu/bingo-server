@@ -12,7 +12,7 @@ const prizeCount = ref(0)
 const isConfigured = ref(false)
 const isLoading = ref(false)
 const error = ref<string | null>(null)
-const seed = ref<number | null>(null)
+const seed = ref<string | null>(null)
 
 // この端末から名前を更新した回数。自動更新の応答が、更新より前の古い内容で
 // 上書きしてしまわないように使う

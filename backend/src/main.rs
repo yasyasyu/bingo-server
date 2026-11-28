@@ -29,7 +29,7 @@ async fn main() {
     );
 
     // シードの計算
-    // seeds.txt から数値を読み込み、それらを掛け合わせてシード値を生成します。
+    // seeds.txt の各行の数 (0 以上の整数) を SHA-256 にかけて、256 ビットのシードを作ります。
     // これにより、外部からシード値を制御し、再現性を確保します。
     let seed = config.resolve_seed(&loaded.base_dir);
     for note in &seed.notes {

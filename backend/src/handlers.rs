@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct BingoStateResponse {
     /// これまでの抽選履歴 (古い順)
     pub history: Vec<u8>,
-    /// 使用されているシード値
-    pub seed: u32,
+    /// 使用されているシード値 (256 ビット、16 進数 64 桁の文字列)
+    pub seed: String,
 }
 
 /// ビンゴの抽選結果レスポンス
@@ -24,8 +24,8 @@ pub struct DrawResponse {
     pub number: Option<u8>,
     /// これまでの抽選履歴 (古い順)
     pub history: Vec<u8>,
-    /// 使用されているシード値
-    pub seed: u32,
+    /// 使用されているシード値 (256 ビット、16 進数 64 桁の文字列)
+    pub seed: String,
 }
 
 /// あみだくじ設定リクエスト
@@ -42,8 +42,8 @@ pub struct AmidaResponse {
     pub guests: Vec<String>,
     /// 景品の数
     pub prize_count: usize,
-    /// 使用されているシード値
-    pub seed: u32,
+    /// 使用されているシード値 (256 ビット、16 進数 64 桁の文字列)
+    pub seed: String,
 }
 
 /// 参加者1人分の更新リクエスト
@@ -58,8 +58,8 @@ pub struct GuestRequest {
 pub struct AmidaResultResponse {
     /// 参加者と景品番号の組のリスト
     pub pairs: Vec<AmidaPair>,
-    /// 使用されているシード値
-    pub seed: u32,
+    /// 使用されているシード値 (256 ビット、16 進数 64 桁の文字列)
+    pub seed: String,
 }
 
 /// 画面に渡す設定
@@ -90,7 +90,7 @@ pub async fn get_bingo(State(state): State<AppState>) -> Json<BingoStateResponse
     let game = state.game.lock().unwrap();
     Json(BingoStateResponse {
         history: game.history.clone(),
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     })
 }
 
@@ -106,7 +106,7 @@ pub async fn draw(State(state): State<AppState>) -> Json<DrawResponse> {
     Json(DrawResponse {
         number,
         history: game.history.clone(),
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     })
 }
 
@@ -119,7 +119,7 @@ pub async fn reset_game(State(state): State<AppState>) -> Json<BingoStateRespons
     state.save_bingo(&game);
     Json(BingoStateResponse {
         history: game.history.clone(),
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     })
 }
 
@@ -129,7 +129,7 @@ pub async fn get_amida(State(state): State<AppState>) -> Json<AmidaResponse> {
     Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     })
 }
 
@@ -147,7 +147,7 @@ pub async fn put_amida(
     Ok(Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     }))
 }
 
@@ -166,7 +166,7 @@ pub async fn put_guest(
     Ok(Json(AmidaResponse {
         guests: amida.guests.clone(),
         prize_count: amida.count,
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     }))
 }
 
@@ -183,6 +183,6 @@ pub async fn get_amida_result(
     let pairs = amida.get_result()?;
     Ok(Json(AmidaResultResponse {
         pairs,
-        seed: state.seed,
+        seed: state.seed.to_hex(),
     }))
 }

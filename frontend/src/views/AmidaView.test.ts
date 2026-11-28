@@ -5,12 +5,12 @@ import { ApiError } from '../services/http'
 
 vi.mock('../services/amidaApi', () => ({
     amidaApi: {
-        fetchSettings: vi.fn(async () => ({ guests: ['a', '', 'c'], prize_count: 3, seed: 1 })),
-        updateSettings: vi.fn(async (guests: string[]) => ({ guests, prize_count: 3, seed: 1 })),
+        fetchSettings: vi.fn(async () => ({ guests: ['a', '', 'c'], prize_count: 3, seed: '1' })),
+        updateSettings: vi.fn(async (guests: string[]) => ({ guests, prize_count: 3, seed: '1' })),
         updateGuest: vi.fn(async (index: number, name: string) => {
             const guests = ['a', '', 'c']
             guests[index] = name
-            return { guests, prize_count: 3, seed: 1 }
+            return { guests, prize_count: 3, seed: '1' }
         }),
         fetchResults: vi.fn(),
     },
@@ -72,7 +72,7 @@ describe('AmidaView', () => {
     it('全員入力済みなら結果画面に進む', async () => {
         vi.mocked(amidaApi.fetchResults).mockResolvedValue({
             pairs: [{ guest: 'a', prize: 2 }, { guest: 'b', prize: 3 }, { guest: 'c', prize: 1 }],
-            seed: 1,
+            seed: '1',
         })
         const router = makeRouter()
         router.push('/amida')

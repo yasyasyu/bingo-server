@@ -9,7 +9,7 @@ vi.mock('../services/amidaApi', () => ({
         fetchSettings: vi.fn(async () => ({
             guests: new Array(amidaState.count).fill(''),
             prize_count: amidaState.count,
-            seed: 1,
+            seed: '1',
         })),
         updateSettings: vi.fn(),
         fetchResults: vi.fn(),
@@ -18,7 +18,7 @@ vi.mock('../services/amidaApi', () => ({
 
 vi.mock('../services/bingoApi', () => ({
     bingoApi: {
-        getState: vi.fn(async () => ({ history: [], seed: 1 })),
+        getState: vi.fn(async () => ({ history: [], seed: '1' })),
         draw: vi.fn(),
         reset: vi.fn(),
     },

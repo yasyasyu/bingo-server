@@ -4,7 +4,8 @@ export interface AmidaResponse {
     /** 参加者名の一覧 (景品数と同じ件数) */
     guests: string[]
     prize_count: number
-    seed: number
+    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    seed: string
 }
 
 /** あみだくじの結果1件 */
@@ -17,7 +18,8 @@ export interface AmidaPair {
 
 export interface AmidaResultResponse {
     pairs: AmidaPair[]
-    seed: number
+    /** シード (256 ビット、16 進数 64 桁の文字列) */
+    seed: string
 }
 
 /**

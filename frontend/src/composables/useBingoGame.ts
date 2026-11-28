@@ -9,7 +9,7 @@ const currentNumber = ref<number | null>(null)
 const displayText = ref<string | number>('Merry Christmas!')
 const history = ref<number[]>([])
 const isSpinning = ref(false)
-const seed = ref<number | null>(null)
+const seed = ref<string | null>(null)
 const isSoundEnabled = ref(true)
 
 const INITIAL_TEXT = 'Merry Christmas!'

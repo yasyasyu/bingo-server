@@ -9,6 +9,7 @@ pub mod error;
 pub mod handlers;
 pub mod persistence;
 pub mod rng;
+pub mod seed;
 pub mod state;
 
 use axum::{

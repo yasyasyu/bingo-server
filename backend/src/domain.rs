@@ -308,12 +308,12 @@ impl BingoGame {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rng::{MersenneTwister, XorShift};
+    use crate::rng::MersenneTwister;
     use std::collections::HashSet;
 
     #[test]
     fn test_new_game_initialization() {
-        let rng = Box::new(XorShift::new(123));
+        let rng = Box::new(MersenneTwister::new(123));
         let game = BingoGame::new(75, rng);
         assert_eq!(game.remaining_numbers.len(), 75);
         assert_eq!(game.history.len(), 0);
@@ -327,7 +327,7 @@ mod tests {
 
     #[test]
     fn test_draw_number() {
-        let rng = Box::new(XorShift::new(123));
+        let rng = Box::new(MersenneTwister::new(123));
         let mut game = BingoGame::new(75, rng);
         let initial_len = game.remaining_numbers.len();
 
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn test_draw_all_numbers() {
-        let rng = Box::new(XorShift::new(123));
+        let rng = Box::new(MersenneTwister::new(123));
         let mut game = BingoGame::new(75, rng);
 
         // 75回引く
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn test_reset() {
-        let rng = Box::new(XorShift::new(123));
+        let rng = Box::new(MersenneTwister::new(123));
         let mut game = BingoGame::new(75, rng);
         game.get_next_number();
         game.get_next_number();
@@ -380,7 +380,7 @@ mod tests {
     #[test]
     fn test_reset_returns_to_first_order() {
         // 今の仕様: リセットすると同じシードで最初の並びに戻る
-        let mut game = BingoGame::new(75, Box::new(XorShift::new(123)));
+        let mut game = BingoGame::new(75, Box::new(MersenneTwister::new(123)));
         let first: Vec<u8> = (0..10).filter_map(|_| game.get_next_number()).collect();
         game.reset();
         let again: Vec<u8> = (0..10).filter_map(|_| game.get_next_number()).collect();
@@ -389,8 +389,8 @@ mod tests {
 
     #[test]
     fn test_same_seed_same_order() {
-        let mut a = BingoGame::new(75, Box::new(XorShift::new(7)));
-        let mut b = BingoGame::new(75, Box::new(XorShift::new(7)));
+        let mut a = BingoGame::new(75, Box::new(MersenneTwister::new(7)));
+        let mut b = BingoGame::new(75, Box::new(MersenneTwister::new(7)));
         for _ in 0..75 {
             assert_eq!(a.get_next_number(), b.get_next_number());
         }
@@ -398,14 +398,14 @@ mod tests {
 
     #[test]
     fn test_bingo_from_state() {
-        let mut game = BingoGame::new(75, Box::new(XorShift::new(5)));
+        let mut game = BingoGame::new(75, Box::new(MersenneTwister::new(5)));
         game.get_next_number();
         game.get_next_number();
         let mut restored = BingoGame::from_state(
             75,
             game.remaining_numbers.clone(),
             game.history.clone(),
-            Box::new(XorShift::new(5)),
+            Box::new(MersenneTwister::new(5)),
         )
         .unwrap();
         assert_eq!(restored.history, game.history);
@@ -419,7 +419,7 @@ mod tests {
 
     #[test]
     fn test_bingo_from_state_rejects_inconsistent() {
-        let rng = || Box::new(XorShift::new(1)) as Box<dyn IRng>;
+        let rng = || Box::new(MersenneTwister::new(1)) as Box<dyn IRng>;
         // 数字が足りない
         assert!(BingoGame::from_state(3, vec![1, 2], vec![], rng()).is_none());
         // 重複

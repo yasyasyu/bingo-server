@@ -5,13 +5,13 @@ use axum::{
     http::{Request, StatusCode},
     Router,
 };
-use backend::{build_router, config::Config, state::AppState};
+use backend::{build_router, config::Config, seed::Seed, state::AppState};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
 fn app() -> Router {
-    build_router(AppState::new(&Config::default(), 12345))
+    build_router(AppState::new(&Config::default(), Seed::from_value(12345)))
 }
 
 async fn send(app: &Router, method: &str, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
@@ -46,7 +46,7 @@ async fn draw_updates_history_and_state() {
     let n = first["number"].as_u64().unwrap();
     assert!((1..=75).contains(&n));
     assert_eq!(first["history"], json!([n]));
-    assert_eq!(first["seed"], json!(12345));
+    assert_eq!(first["seed"], json!(Seed::from_value(12345).to_hex()));
 
     let (_, state) = send(&app, "GET", "/api/bingo", None).await;
     assert_eq!(state["history"], json!([n]));
@@ -157,7 +157,10 @@ fn app_with_dist() -> (tempfile::TempDir, Router) {
     std::fs::write(dir.path().join("index.html"), "<html>index</html>").unwrap();
     std::fs::create_dir(dir.path().join("assets")).unwrap();
     std::fs::write(dir.path().join("assets/app.js"), "console.log(1)").unwrap();
-    let app = backend::build_app(AppState::new(&Config::default(), 1), Some(dir.path()));
+    let app = backend::build_app(
+        AppState::new(&Config::default(), Seed::from_value(1)),
+        Some(dir.path()),
+    );
     (dir, app)
 }
 
@@ -202,7 +205,7 @@ async fn state_survives_restart() {
     let data = dir.path().join("data");
     let config = Config::default();
 
-    let (state, notes) = AppState::restore(&config, 77, data.clone());
+    let (state, notes) = AppState::restore(&config, Seed::from_value(77), data.clone());
     assert!(notes.is_empty());
     let app = build_router(state);
     let (_, a) = send(&app, "POST", "/api/bingo/draw", None).await;
@@ -214,7 +217,7 @@ async fn state_survives_restart() {
     let (_, result_before) = send(&app, "GET", "/api/amida/result", None).await;
 
     // 再起動
-    let (state, notes) = AppState::restore(&config, 77, data.clone());
+    let (state, notes) = AppState::restore(&config, Seed::from_value(77), data.clone());
     assert_eq!(notes.len(), 2, "{notes:?}");
     assert!(notes[0].contains("2 個抽選済み"));
     let app = build_router(state);
@@ -226,7 +229,7 @@ async fn state_survives_restart() {
     assert_eq!(result_before, result_after);
 
     // 続きは、再起動しなかった場合と同じ順番で出る
-    let reference = build_router(AppState::new(&config, 77));
+    let reference = build_router(AppState::new(&config, Seed::from_value(77)));
     for _ in 0..3 {
         send(&reference, "POST", "/api/bingo/draw", None).await;
     }
@@ -241,10 +244,10 @@ async fn state_with_other_seed_is_not_restored() {
     let data = dir.path().join("data");
     let config = Config::default();
 
-    let (state, _) = AppState::restore(&config, 1, data.clone());
+    let (state, _) = AppState::restore(&config, Seed::from_value(1), data.clone());
     send(&build_router(state), "POST", "/api/bingo/draw", None).await;
 
-    let (state, notes) = AppState::restore(&config, 2, data.clone());
+    let (state, notes) = AppState::restore(&config, Seed::from_value(2), data.clone());
     assert!(
         notes.iter().any(|n| n.contains("新しく始めます")),
         "{notes:?}"
@@ -272,7 +275,7 @@ async fn broken_state_file_is_ignored() {
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("bingo-state.json"), "{ broken").unwrap();
 
-    let (state, notes) = AppState::restore(&Config::default(), 1, data);
+    let (state, notes) = AppState::restore(&Config::default(), Seed::from_value(1), data);
     assert!(
         notes.iter().any(|n| n.contains("読み込めません")),
         "{notes:?}"
@@ -323,7 +326,7 @@ async fn put_single_guest_out_of_range_is_bad_request() {
 async fn config_returns_effects() {
     let mut config = Config::default();
     config.effects.bingo_spin_ms = 1234;
-    let app = build_router(AppState::new(&config, 1));
+    let app = build_router(AppState::new(&config, Seed::from_value(1)));
     let (status, r) = send(&app, "GET", "/api/config", None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(r["effects"]["bingo_spin_ms"], json!(1234));

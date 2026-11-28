@@ -6,6 +6,7 @@ import { useAmidaGame } from '../composables/useAmidaGame'
 import AmidaSetup from '../components/AmidaSetup.vue'
 import AmidaBoard from '../components/AmidaBoard.vue'
 import { useNotice } from '../composables/useNotice'
+import { formatSeed } from '../utils/seed'
 
 const router = useRouter()
 const route = useRoute()
@@ -119,7 +120,7 @@ const updatePrizes = async () => {
         <!-- Game Mode -->
         <AmidaBoard v-else :horizontal-lines="horizontalLines" :bottom-prizes="bottomPrizes" />
 
-        <div v-if="seed" class="seed-display">Seed: {{ seed }}</div>
+        <div v-if="seed" class="seed-display" :title="seed">Seed: {{ formatSeed(seed) }}</div>
     </div>
 </template>
 

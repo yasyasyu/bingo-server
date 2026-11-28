@@ -25,8 +25,8 @@ describe('http.request', () => {
     })
 
     it('200 のときは JSON を返す', async () => {
-        const fetch = mockFetch(() => json(200, { history: [1], seed: 2 }))
-        await expect(request('/bingo')).resolves.toEqual({ history: [1], seed: 2 })
+        const fetch = mockFetch(() => json(200, { history: [1], seed: '2' }))
+        await expect(request('/bingo')).resolves.toEqual({ history: [1], seed: '2' })
         expect(fetch).toHaveBeenCalledWith('/api/bingo', expect.objectContaining({
             headers: expect.objectContaining({ 'Content-Type': 'application/json' }),
         }))

@@ -3,7 +3,8 @@ use crate::domain::{AmidaGame, BingoGame};
 use crate::persistence::{
     self, AmidaSnapshot, BingoSnapshot, Loaded, AMIDA_FILE_NAME, BINGO_FILE_NAME, SNAPSHOT_VERSION,
 };
-use crate::rng::{MersenneTwister, XorShift};
+use crate::rng::MersenneTwister;
+use crate::seed::{Seed, AMIDA_STREAM, BINGO_STREAM};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -17,23 +18,28 @@ pub struct AppState {
     pub game: Arc<Mutex<BingoGame>>,
     /// あみだくじの状態（排他制御あり）
     pub amida: Arc<Mutex<AmidaGame>>,
-    /// 初期シード値（参照用）
-    pub seed: u32,
+    /// 初期シード値（参照用・256 ビット）
+    pub seed: Seed,
     /// 状態を保存するフォルダ (None なら保存しない)
     pub data_dir: Option<Arc<PathBuf>>,
     /// 演出の速さ (画面に渡す)
     pub effects: EffectsConfig,
 }
 
-fn new_bingo(config: &Config, seed: u32) -> BingoGame {
-    BingoGame::new(config.bingo.max_number, Box::new(XorShift::new(seed)))
+fn bingo_rng(seed: &Seed) -> Box<MersenneTwister> {
+    Box::new(MersenneTwister::from_key(&seed.rng_key(BINGO_STREAM)))
 }
 
-fn new_amida(config: &Config, seed: u32) -> AmidaGame {
-    AmidaGame::new(
-        config.amida.prize_count,
-        Box::new(MersenneTwister::new(seed)),
-    )
+fn amida_rng(seed: &Seed) -> Box<MersenneTwister> {
+    Box::new(MersenneTwister::from_key(&seed.rng_key(AMIDA_STREAM)))
+}
+
+fn new_bingo(config: &Config, seed: &Seed) -> BingoGame {
+    BingoGame::new(config.bingo.max_number, bingo_rng(seed))
+}
+
+fn new_amida(config: &Config, seed: &Seed) -> AmidaGame {
+    AmidaGame::new(config.amida.prize_count, amida_rng(seed))
 }
 
 impl AppState {
@@ -41,13 +47,14 @@ impl AppState {
     ///
     /// 設定 (ビンゴの最大数・景品数) と指定されたシード値を使用して、
     /// ビンゴとあみだくじのゲーム状態を初期化します。
-    /// ビンゴは XorShift、あみだくじは Mersenne Twister と、別の乱数生成器を使います。
+    /// どちらも Mersenne Twister を 256 ビットのシードで初期化します。
+    /// 同じ乱数の並びにならないよう、ビンゴとあみだくじでシードの後ろに付ける値を変えます。
     ///
     /// 設定値の範囲は事前に `Config::validate` でチェックしておいてください。
-    pub fn new(config: &Config, seed: u32) -> Self {
+    pub fn new(config: &Config, seed: Seed) -> Self {
         Self {
-            game: Arc::new(Mutex::new(new_bingo(config, seed))),
-            amida: Arc::new(Mutex::new(new_amida(config, seed))),
+            game: Arc::new(Mutex::new(new_bingo(config, &seed))),
+            amida: Arc::new(Mutex::new(new_amida(config, &seed))),
             seed,
             data_dir: None,
             effects: config.effects.clone(),
@@ -61,22 +68,23 @@ impl AppState {
     ///
     /// # Returns
     /// * 作成した状態と、起動時にログへ出すメッセージ
-    pub fn restore(config: &Config, seed: u32, data_dir: PathBuf) -> (Self, Vec<String>) {
+    pub fn restore(config: &Config, seed: Seed, data_dir: PathBuf) -> (Self, Vec<String>) {
+        let seed_hex = seed.to_hex();
         let mut notes = Vec::new();
 
         let bingo_path = data_dir.join(BINGO_FILE_NAME);
         let game = match persistence::load::<BingoSnapshot>(&bingo_path) {
-            Loaded::Missing => new_bingo(config, seed),
+            Loaded::Missing => new_bingo(config, &seed),
             Loaded::Ok(snap) => {
                 let restored = (snap.version == SNAPSHOT_VERSION
-                    && snap.seed == seed
+                    && snap.seed == seed_hex
                     && snap.max == config.bingo.max_number)
                     .then(|| {
                         BingoGame::from_state(
                             snap.max,
                             snap.remaining,
                             snap.history,
-                            Box::new(XorShift::new(seed)),
+                            bingo_rng(&seed),
                         )
                     })
                     .flatten();
@@ -93,29 +101,29 @@ impl AppState {
                             &bingo_path,
                             "シードや最大数が今の設定と違うか、内容が正しくありません",
                         ));
-                        new_bingo(config, seed)
+                        new_bingo(config, &seed)
                     }
                 }
             }
             Loaded::Invalid(e) => {
                 notes.push(discard(&bingo_path, &format!("読み込めません ({e})")));
-                new_bingo(config, seed)
+                new_bingo(config, &seed)
             }
         };
 
         let amida_path = data_dir.join(AMIDA_FILE_NAME);
         let amida = match persistence::load::<AmidaSnapshot>(&amida_path) {
-            Loaded::Missing => new_amida(config, seed),
+            Loaded::Missing => new_amida(config, &seed),
             Loaded::Ok(snap) => {
                 let restored = (snap.version == SNAPSHOT_VERSION
-                    && snap.seed == seed
+                    && snap.seed == seed_hex
                     && snap.count == config.amida.prize_count)
                     .then(|| {
                         AmidaGame::from_state(
                             snap.count,
                             snap.guests,
                             snap.prizes,
-                            Box::new(MersenneTwister::new(seed)),
+                            amida_rng(&seed),
                         )
                     })
                     .flatten();
@@ -133,13 +141,13 @@ impl AppState {
                             &amida_path,
                             "シードや景品数が今の設定と違うか、内容が正しくありません",
                         ));
-                        new_amida(config, seed)
+                        new_amida(config, &seed)
                     }
                 }
             }
             Loaded::Invalid(e) => {
                 notes.push(discard(&amida_path, &format!("読み込めません ({e})")));
-                new_amida(config, seed)
+                new_amida(config, &seed)
             }
         };
 
@@ -160,7 +168,7 @@ impl AppState {
         let Some(dir) = &self.data_dir else { return };
         let snap = BingoSnapshot {
             version: SNAPSHOT_VERSION,
-            seed: self.seed,
+            seed: self.seed.to_hex(),
             max: game.max(),
             remaining: game.remaining_numbers.clone(),
             history: game.history.clone(),
@@ -178,7 +186,7 @@ impl AppState {
         let Some(dir) = &self.data_dir else { return };
         let snap = AmidaSnapshot {
             version: SNAPSHOT_VERSION,
-            seed: self.seed,
+            seed: self.seed.to_hex(),
             count: amida.count,
             guests: amida.guests.clone(),
             prizes: amida.prizes.clone(),

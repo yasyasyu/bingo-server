@@ -8,7 +8,9 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// ファイル形式のバージョン
-pub const SNAPSHOT_VERSION: u32 = 1;
+/// - 1: seed が 32 ビットの数
+/// - 2: seed が 256 ビット (16 進数 64 桁の文字列)。バージョン 1 のファイルは復元しない
+pub const SNAPSHOT_VERSION: u32 = 2;
 
 /// ビンゴの状態を保存するファイル名
 pub const BINGO_FILE_NAME: &str = "bingo-state.json";
@@ -19,7 +21,8 @@ pub const AMIDA_FILE_NAME: &str = "amida-state.json";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BingoSnapshot {
     pub version: u32,
-    pub seed: u32,
+    /// シード (16 進数 64 桁)
+    pub seed: String,
     pub max: usize,
     /// 残りの数字 (次に引かれるのは末尾)
     pub remaining: Vec<u8>,
@@ -31,7 +34,8 @@ pub struct BingoSnapshot {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AmidaSnapshot {
     pub version: u32,
-    pub seed: u32,
+    /// シード (16 進数 64 桁)
+    pub seed: String,
     pub count: usize,
     pub guests: Vec<String>,
     pub prizes: Vec<u8>,
@@ -68,7 +72,21 @@ pub fn load<T: DeserializeOwned>(path: &Path) -> Loaded<T> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Loaded::Missing,
         Err(e) => return Loaded::Invalid(e.to_string()),
     };
-    match serde_json::from_str(&text) {
+    let value: serde_json::Value = match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(e) => return Loaded::Invalid(e.to_string()),
+    };
+    // 形式のバージョンを先に確かめる (古い形式は中身の型が違うので、理由を分かりやすくする)
+    match value.get("version").and_then(serde_json::Value::as_u64) {
+        Some(v) if v == SNAPSHOT_VERSION as u64 => {}
+        Some(v) => {
+            return Loaded::Invalid(format!(
+                "古い形式のファイルです (version {v}。今の形式は {SNAPSHOT_VERSION})"
+            ))
+        }
+        None => return Loaded::Invalid("形式のバージョンが書かれていません".to_string()),
+    }
+    match serde_json::from_value(value) {
         Ok(v) => Loaded::Ok(v),
         Err(e) => Loaded::Invalid(e.to_string()),
     }
@@ -96,7 +114,7 @@ mod tests {
     fn snap() -> BingoSnapshot {
         BingoSnapshot {
             version: SNAPSHOT_VERSION,
-            seed: 1,
+            seed: "1".to_string(),
             max: 3,
             remaining: vec![3, 1],
             history: vec![2],
@@ -135,6 +153,22 @@ mod tests {
         assert!(matches!(load::<BingoSnapshot>(&path), Loaded::Missing));
         std::fs::write(&path, "{ broken").unwrap();
         assert!(matches!(load::<BingoSnapshot>(&path), Loaded::Invalid(_)));
+    }
+
+    #[test]
+    fn old_version_is_invalid_with_reason() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(BINGO_FILE_NAME);
+        // バージョン 1 (seed が 32 ビットの数) のファイル
+        std::fs::write(
+            &path,
+            r#"{"version":1,"seed":1011,"max":3,"remaining":[1,3],"history":[2]}"#,
+        )
+        .unwrap();
+        match load::<BingoSnapshot>(&path) {
+            Loaded::Invalid(reason) => assert!(reason.contains("古い形式"), "{reason}"),
+            other => panic!("{other:?}"),
+        }
     }
 
     #[test]
