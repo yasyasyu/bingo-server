@@ -18,7 +18,7 @@ const {
     isSoundEnabled
 } = useBingoGame()
 
-const { items, prizeCount, fetchAmida, setupAmida } = useAmida()
+const { items, prizeCount, isLoading: isAmidaLoading, error: amidaError, fetchAmida, setupAmida } = useAmida()
 const showAmidaSettings = ref(false)
 
 onMounted(() => {
@@ -49,6 +49,9 @@ const rightIndices = computed(() =>
         <div class="main-section">
             <!-- 左パネル (前半の参加者) -->
             <div class="side-panel left" v-if="showAmidaSettings">
+                <p v-if="prizeCount === 0" class="panel-message">
+                    {{ isAmidaLoading ? '読み込み中…' : `設定を読み込めませんでした: ${amidaError ?? '不明なエラー'}` }}
+                </p>
                 <AmidaNameInputs :indices="leftIndices" :items="items" @update="updateItem" />
             </div>
 
@@ -145,6 +148,12 @@ const rightIndices = computed(() =>
     width: 100%;
     gap: 10px;
     flex: 1;
+}
+
+.panel-message {
+    text-align: center;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 1.2rem;
 }
 
 .seed-display {

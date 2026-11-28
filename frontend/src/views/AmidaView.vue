@@ -87,9 +87,14 @@ const updatePrizes = async () => {
     <div class="amida-container">
         <h1 class="title" v-if="route.path === '/amida'">🎅 Amidakuji 🎅</h1>
 
+        <!-- 設定を読み込むまでは入力欄を出さない (景品数はサーバーの設定で決まる) -->
+        <div v-if="prizeCount === 0" class="status-message">
+            {{ isLoading ? '読み込み中…' : `設定を読み込めませんでした: ${error ?? '不明なエラー'}` }}
+        </div>
+
         <!-- Setup Mode -->
-        <AmidaSetup v-if="route.path === '/amida'" v-model:items="inputItems" :is-loading="isLoading" @save="saveInput"
-            @start="handleSubmit" />
+        <AmidaSetup v-else-if="route.path === '/amida'" v-model:items="inputItems" :is-loading="isLoading"
+            @save="saveInput" @start="handleSubmit" />
 
         <!-- Game Mode -->
         <AmidaBoard v-else :horizontal-lines="horizontalLines" :bottom-prizes="bottomPrizes" />
@@ -119,6 +124,11 @@ const updatePrizes = async () => {
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
     font-family: cursive;
     margin-block-start: 0;
+}
+
+.status-message {
+    font-size: 2rem;
+    color: rgba(255, 255, 255, 0.8);
 }
 
 .seed-display {

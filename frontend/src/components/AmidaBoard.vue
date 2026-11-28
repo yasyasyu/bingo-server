@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, nextTick, computed } from 'vue'
 import type { HorizontalLine } from '../composables/useAmidaGame'
+import { amidaLevelCount } from '../utils/amida'
 import { useDrumRoll } from '../composables/useDrumRoll'
 
 const props = defineProps<{
@@ -27,7 +28,8 @@ watch(isSoundEnabled, (enabled) => {
     }
 })
 
-const HORIZONTAL_LINES_COUNT = 16
+// 横線の段数 (useAmidaGame と同じ計算)
+const levelCount = computed(() => amidaLevelCount(count.value))
 
 const drawAmida = () => {
     const canvas = canvasRef.value
@@ -40,7 +42,7 @@ const drawAmida = () => {
     const lineSpacing = width / (count.value + 1)
     const startY = 50
     const endY = height - 50
-    const levelHeight = (endY - startY) / HORIZONTAL_LINES_COUNT
+    const levelHeight = (endY - startY) / levelCount.value
 
     ctx.clearRect(0, 0, width, height)
 
@@ -78,12 +80,12 @@ const animateSinglePath = async (ctx: CanvasRenderingContext2D, startIndex: numb
     const lineSpacing = width / (count.value + 1)
     const startY = 50
     const endY = height - 50
-    const levelHeight = (endY - startY) / HORIZONTAL_LINES_COUNT
+    const levelHeight = (endY - startY) / levelCount.value
 
     let currentXIndex = startIndex
     let currentY = startY
 
-    for (let level = 0; level < HORIZONTAL_LINES_COUNT; level++) {
+    for (let level = 0; level < levelCount.value; level++) {
         const nextY = startY + (level + 1) * levelHeight
         const midY = startY + (level + 0.5) * levelHeight
 

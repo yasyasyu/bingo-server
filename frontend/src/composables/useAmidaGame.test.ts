@@ -51,7 +51,7 @@ describe('useAmidaGame.calculatePrizes', () => {
             expect([...bottom].sort()).toEqual([...guests].sort())
             // 各参加者は自分の景品番号の線を辿った先にいる
             guests.forEach((g, i) => {
-                const end = trace(game.horizontalLines.value, prizes[i]! - 1, game.HORIZONTAL_LINES_COUNT)
+                const end = trace(game.horizontalLines.value, prizes[i]! - 1, game.levelCount.value)
                 expect(bottom[end]).toBe(g)
             })
         }
@@ -73,5 +73,22 @@ describe('useAmidaGame.generateAmida', () => {
                 expect(sameLevel.some(o => Math.abs(o.leftIndex - l.leftIndex) <= 1)).toBe(false)
             }
         }
+    })
+})
+
+describe('useAmidaGame の段数と小さい景品数', () => {
+    it('横線の段数は景品数 8 以下で 16、それより多いと 2 倍', () => {
+        const game = useAmidaGame()
+        game.initGame(8)
+        expect(game.levelCount.value).toBe(16)
+        game.initGame(11)
+        expect(game.levelCount.value).toBe(22)
+    })
+
+    it('縦線が1本以下なら横線を引かない', () => {
+        const game = useAmidaGame()
+        game.initGame(1)
+        game.generateAmida()
+        expect(game.horizontalLines.value).toEqual([])
     })
 })

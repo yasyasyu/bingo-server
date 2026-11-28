@@ -1,4 +1,5 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { amidaLevelCount } from '../utils/amida'
 import type { AmidaPair } from '../services/amidaApi'
 
 export interface HorizontalLine {
@@ -7,16 +8,17 @@ export interface HorizontalLine {
 }
 
 export function useAmidaGame() {
-    const HORIZONTAL_LINES_COUNT = 16
-    const prizeCount = ref(8)
+    // initGame(count) で必ず設定される
+    const prizeCount = ref(0)
+    /** 横線の段数 (景品数に応じて増やす) */
+    const levelCount = computed(() => amidaLevelCount(prizeCount.value))
     const horizontalLines = ref<HorizontalLine[]>([])
     const bottomPrizes = ref<string[]>([])
 
     const initGame = (count: number) => {
-        const safeCount = count || 8
-        prizeCount.value = safeCount
-        if (bottomPrizes.value.length !== safeCount) {
-            bottomPrizes.value = new Array(safeCount).fill('???')
+        prizeCount.value = count
+        if (bottomPrizes.value.length !== count) {
+            bottomPrizes.value = new Array(count).fill('???')
         }
     }
 
@@ -30,9 +32,14 @@ export function useAmidaGame() {
         const lines: HorizontalLine[] = []
         const count = prizeCount.value
         const gaps = count - 1
+        // 縦線が1本以下なら横線は引けない
+        if (gaps < 1) {
+            horizontalLines.value = lines
+            return
+        }
         // Generate random horizontal lines
         // Ensure no overlapping lines at same level
-        for (let level = 0; level < HORIZONTAL_LINES_COUNT; level++) {
+        for (let level = 0; level < levelCount.value; level++) {
             // Try to place a few lines at each level
             const usedIndices = new Set<number>()
             // Attempt to place 1-3 lines per level
@@ -73,7 +80,7 @@ export function useAmidaGame() {
         for (let i = 0; i < count; i++) {
             // パスをシミュレーション
             let currentX = i
-            for (let level = 0; level < HORIZONTAL_LINES_COUNT; level++) {
+            for (let level = 0; level < levelCount.value; level++) {
                 // 現在のレベル・位置に横線があるかチェック
                 const hLine = horizontalLines.value.find(l => l.level === level && (l.leftIndex === currentX || l.leftIndex === currentX - 1))
                 if (hLine) {
@@ -93,7 +100,7 @@ export function useAmidaGame() {
     }
 
     return {
-        HORIZONTAL_LINES_COUNT,
+        levelCount,
         horizontalLines,
         bottomPrizes,
         prizeCount,

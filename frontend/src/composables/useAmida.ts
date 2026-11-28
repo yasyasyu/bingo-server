@@ -2,8 +2,9 @@ import { ref } from 'vue'
 import { amidaApi } from '../services/amidaApi'
 
 // Global State
-const items = ref<string[]>(new Array(8).fill(''))
-const prizeCount = ref(8)
+// 景品数はバックエンドの設定 (config.toml) だけで決める。読み込むまでは 0 (入力欄を出さない)
+const items = ref<string[]>([])
+const prizeCount = ref(0)
 const isConfigured = ref(false)
 const isLoading = ref(false)
 const error = ref<string | null>(null)
@@ -15,8 +16,7 @@ export function useAmida() {
         error.value = null
         try {
             const data = await amidaApi.fetchSettings()
-            // Fallback to 8 if prize_count is missing (e.g. old backend)
-            prizeCount.value = data.prize_count || 8
+            prizeCount.value = data.prize_count
 
             let fetchedItems = data.guests
             // Resize to match prizeCount
