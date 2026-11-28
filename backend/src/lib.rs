@@ -10,13 +10,17 @@ pub mod rng;
 pub mod state;
 
 use axum::{
+    http::StatusCode,
     routing::{get, post},
-    Router,
+    Json, Router,
 };
 use handlers::{draw, get_amida, get_amida_result, get_bingo, health, put_amida, reset_game};
+use serde_json::json;
 use state::AppState;
+use std::path::{Path, PathBuf};
+use tower_http::services::{ServeDir, ServeFile};
 
-/// ルーティング設定
+/// API のルーティング設定
 ///
 /// API はすべて `/api` の下に置きます (フロントの画面の URL と衝突しないようにするため)。
 /// - `GET  /api/health`: 疎通確認
@@ -33,7 +37,47 @@ pub fn build_router(state: AppState) -> Router {
         .route("/bingo/reset", post(reset_game))
         .route("/amida", get(get_amida).put(put_amida))
         .route("/amida/result", get(get_amida_result))
+        // 存在しない API は画面 (index.html) ではなく 404 を返す
+        .fallback(|| async {
+            (
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": "API が見つかりません" })),
+            )
+        })
         .with_state(state);
 
     Router::new().nest("/api", api)
+}
+
+/// API に加えて、フロントエンド (`dist`) も配信する Router を作る
+///
+/// `dist` が `None` の場合は API だけを配信します (開発中は `npm run dev` を使う)。
+/// どの画面の URL (`/amida/result` など) を直接開いても `index.html` を返すので、
+/// 再読み込みしても画面が出ます (vue-router の `createWebHistory` 用)。
+pub fn build_app(state: AppState, dist: Option<&Path>) -> Router {
+    let app = build_router(state);
+    match dist {
+        Some(dist) => {
+            // fallback を使うと、どの画面の URL でも index.html を 200 で返す
+            // (not_found_service だとステータスが 404 になる)
+            let spa = ServeDir::new(dist).fallback(ServeFile::new(dist.join("index.html")));
+            app.fallback_service(spa)
+        }
+        None => app,
+    }
+}
+
+/// フロントエンドのビルド結果 (`dist` フォルダ) を探す
+///
+/// exe の隣 → カレントディレクトリ → 開発中の `../frontend/dist` の順に探し、
+/// `index.html` があるフォルダを返します。
+pub fn find_dist_dir() -> Option<PathBuf> {
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf));
+    exe_dir
+        .map(|d| d.join("dist"))
+        .into_iter()
+        .chain([PathBuf::from("dist"), PathBuf::from("../frontend/dist")])
+        .find(|p| p.join("index.html").is_file())
 }

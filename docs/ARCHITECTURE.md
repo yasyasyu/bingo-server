@@ -20,12 +20,21 @@ graph TD
         Domain["Domain (Business Logic)"]
     end
 
+    subgraph Exe["backend.exe (1つの exe で配信)"]
+        Static["ServeDir (dist/ の静的ファイル)"]
+    end
+
+    Browser["ブラウザ"] -->|"/ , /amida , /amida/result ..."| Static
+    Static -->|"index.html + JS"| UI
     UI -->|Uses| Logic
     Logic -->|Uses| Service
-    Service -->|HTTP/JSON REST API| Handler
+    Service -->|"HTTP/JSON (同じオリジンの /api)"| Handler
     Handler -->|Access| State
     State -->|Holds| Domain
 ```
+
+- `backend.exe` は `/api/...` を API として処理し、それ以外の URL には `dist/` の静的ファイルを返します（見つからない URL は `index.html`）。画面と API が同じオリジンなので CORS は不要です。
+- 開発中は `npm run dev`（Vite）が画面を配信し、`/api` を proxy で `localhost:3000` に転送します。
 
 ## 2. バックエンド詳細設計 (クラス図)
 

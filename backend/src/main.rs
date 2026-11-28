@@ -1,10 +1,8 @@
-use axum::http::Method;
-use backend::{build_router, state::AppState};
+use backend::{build_app, find_dist_dir, state::AppState};
 use std::fs::File;
 use std::io::{self, BufRead};
+use std::net::{IpAddr, UdpSocket};
 use std::path::Path;
-use tower_http::cors::{Any, CorsLayer};
-
 
 const SEEDS_FILE_PATH:&str = "seeds.txt";
 
@@ -58,16 +56,31 @@ async fn main() {
     // アプリケーション全体で共有される状態（ビンゴ、あみだくじ）を初期化します。
     let state = AppState::new(seed);
 
-    // CORS設定
-    // 開発環境向けに、全てのオリジンからのリクエストを許可しています。
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods([Method::GET, Method::POST, Method::PUT])
-        .allow_headers(Any);
+    // フロントエンド (dist) も同じサーバーから配信する
+    let dist = find_dist_dir();
+    match &dist {
+        Some(d) => println!("serving frontend from {}", d.display()),
+        None => println!("dist not found: API only mode (use `npm run dev` for frontend)"),
+    }
+    let app = build_app(state, dist.as_deref());
 
-    let app = build_router(state).layer(cors);
-
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    let port = 3000;
+    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.unwrap();
     println!("listening on {}", listener.local_addr().unwrap());
+    println!("  この PC から:       http://localhost:{port}/");
+    if let Some(ip) = lan_ip() {
+        println!("  同じ LAN の端末から: http://{ip}:{port}/");
+    }
     axum::serve(listener, app).await.unwrap();
+}
+
+/// LAN 内から見たこの PC の IP アドレスを調べる
+///
+/// UDP ソケットを外向きに connect すると、OS が使う送信元アドレスが分かる
+/// (UDP の connect はパケットを送らないので、ネットワークにつながっていなくても安全)。
+fn lan_ip() -> Option<IpAddr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("8.8.8.8:80").ok()?;
+    let ip = socket.local_addr().ok()?.ip();
+    (!ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
 }

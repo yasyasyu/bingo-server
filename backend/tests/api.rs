@@ -144,3 +144,47 @@ async fn amida_result_is_permutation() {
         assert_eq!(p["guest"], json!(guests[i]));
     }
 }
+
+// ---- フロントエンド (dist) の配信 ----
+
+fn app_with_dist() -> (tempfile::TempDir, Router) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("index.html"), "<html>index</html>").unwrap();
+    std::fs::create_dir(dir.path().join("assets")).unwrap();
+    std::fs::write(dir.path().join("assets/app.js"), "console.log(1)").unwrap();
+    let app = backend::build_app(AppState::new(1), Some(dir.path()));
+    (dir, app)
+}
+
+#[tokio::test]
+async fn serves_index_and_assets() {
+    let (_dir, app) = app_with_dist();
+    let (status, body) = send(&app, "GET", "/", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!("<html>index</html>"));
+
+    let (status, body) = send(&app, "GET", "/assets/app.js", None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body, json!("console.log(1)"));
+}
+
+#[tokio::test]
+async fn spa_routes_return_index_with_200() {
+    let (_dir, app) = app_with_dist();
+    for path in ["/amida", "/amida/result"] {
+        let (status, body) = send(&app, "GET", path, None).await;
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(body, json!("<html>index</html>"), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn api_still_works_with_dist_and_unknown_api_is_404() {
+    let (_dir, app) = app_with_dist();
+    let (status, _) = send(&app, "GET", "/api/amida", None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, body) = send(&app, "GET", "/api/unknown", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(body["error"].is_string());
+}

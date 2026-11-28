@@ -9,6 +9,8 @@
 | `backend/` | RustによるAPIサーバーのソースコード |
 | `frontend/` | Vue.jsによるフロントエンドアプリケーションのソースコード |
 | `docs/` | 設計書、仕様書などのドキュメント群 |
+| `scripts/build-release.ps1` | 当日用の `release/` フォルダ（exe + dist）を作るスクリプト |
+| `release/` | ビルド結果（Git管理外） |
 | `README.md` | プロジェクトの概要とセットアップ手順 |
 
 ## 📂 バックエンド (`backend/`)
@@ -18,7 +20,10 @@ Rust (Axum) で実装されたREST APIサーバーです。
 | パス | 説明 |
 | :--- | :--- |
 | `Cargo.toml` | 依存関係の定義ファイル (package.jsonのようなもの) |
-| `src/main.rs` | **エントリーポイント**。サーバーの起動、ルーティング、CORS設定を行います。 |
+| `src/main.rs` | **エントリーポイント**。シードの読み込み、`dist` の検出、サーバーの起動を行います。 |
+| `src/lib.rs` | **ルーティング**。`/api` の API と、`dist` の静的ファイル配信を組み立てます（`build_router`, `build_app`）。 |
+| `src/error.rs` | **エラー**。API のエラー (`ApiError`) を `{ "error": ... }` とステータスコードに変換します。 |
+| `tests/api.rs` | API 全体のテスト（`Router` に直接リクエストを送る）。 |
 | `src/domain.rs` | **ドメイン層**。`BingoGame`, `AmidaGame` 構造体など、純粋なビジネスロジック（抽選、リセット）を記述しています。Webフレームワークには依存しません。 |
 | `src/state.rs` | **状態管理**。アプリケーション全体で共有する状態 (`AppState`) を定義し、スレッドセーフに管理します。 |
 | `src/handlers.rs` | **インターフェース層**。HTTPリクエストを受け取り、ドメインロジックを実行してJSONレスポンスを返します。 |
@@ -41,6 +46,7 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | ├── `BingoHistory.vue` | 抽選履歴のリスト表示 |
 | ├── `SnowEffect.vue` | 背景の雪のアニメーション |
 | ├── `AmidaSetup.vue` | あみだくじ設定（名前入力）フォーム |
+| ├── `AmidaNameInputs.vue` | ビンゴ画面の左右パネルに出す参加者名の入力欄 |
 | └── `AmidaBoard.vue` | あみだくじ描画・アニメーション・結果表示 |
 | `src/views/` | **ページコンポーネント**。ルーティングに対応する画面全体。 |
 | ├── `BingoView.vue` | ビンゴゲーム画面 |
@@ -49,8 +55,11 @@ Vue.js + TypeScript (Vite) で実装されたSPAです。
 | ├── `useBingoGame.ts` | ゲームの進行管理、状態保持、API呼び出しの制御 |
 | ├── `useAmida.ts` | あみだくじのデータ取得・更新ロジック |
 | ├── `useAmidaGame.ts` | あみだくじの線生成・アニメーション計算ロジック |
+| ├── `audioContext.ts` | アプリ全体で共有する `AudioContext` |
 | ├── `useAudio.ts` | ビンゴ用効果音（ビープ、ファンファーレ）の再生制御 |
 | └── `useDrumRoll.ts` | あみだくじ用効果音（ドラムロール、シンバル）の再生制御 |
 | `src/services/` | **インフラ層**。外部システム（API）との通信を担当。 |
+| ├── `http.ts` | API 呼び出しの共通処理（基準 URL `/api`、エラーを `ApiError` に統一） |
 | ├── `bingoApi.ts` | ビンゴ関連APIへのfetch処理をカプセル化 |
 | └── `amidaApi.ts` | あみだくじ関連APIへのfetch処理をカプセル化 |
+| `src/utils/label.ts` | 添字を A, B, C, ... のラベルに変換する |

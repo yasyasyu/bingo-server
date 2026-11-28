@@ -19,7 +19,9 @@ Rust (Axum) による堅牢なバックエンドと、Vue.js によるインタ�
 ## 🚀 クイックスタート (開発者向け)
 
 開発環境（Rust, Node.js）が整っている場合の起動手順です。
-実行ファイルのみでの起動方法は [デプロイメントガイド](docs/DEPLOYMENT.md) を参照してください。
+
+当日用には `./scripts/build-release.ps1` で `release/` フォルダを作り、`backend.exe` をダブルクリックするだけで動きます（画面と API を1つの exe が配信します）。
+詳しくは [デプロイメントガイド](docs/DEPLOYMENT.md) を参照してください。
 
 ### 前提条件
 - **Rust**: 最新の安定版 (cargo)
@@ -35,6 +37,7 @@ cd backend
 cargo run
 ```
 サーバーが `http://0.0.0.0:3000` で起動します。
+`frontend/dist` がビルド済みであれば、`http://localhost:3000/` で画面も開けます。
 
 #### 2. フロントエンドの起動
 別のターミナルを開いて実行してください。
