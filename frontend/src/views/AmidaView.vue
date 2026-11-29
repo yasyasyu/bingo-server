@@ -143,7 +143,9 @@ const updatePrizes = async () => {
     position: absolute;
     top: 0;
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    font-family: cursive;
+    font-family: var(--font-title);
+    font-weight: 700;
+    letter-spacing: 0.08em;
     margin-block-start: 0;
 }
 
@@ -179,7 +181,7 @@ const updatePrizes = async () => {
     /* 明るい背景でも読めるように、白を濃くして影を付ける */
     color: rgba(255, 255, 255, 0.85);
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
-    font-family: monospace;
+    font-variant-numeric: tabular-nums;
     max-width: 40vw;
     text-align: right;
     overflow-wrap: anywhere;

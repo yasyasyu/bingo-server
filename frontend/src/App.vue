@@ -55,6 +55,11 @@ const route = useRoute()
   --color-board: rgba(14, 70, 40, 0.8);
   /* ナビゲーションバー */
   --color-nav: rgba(255, 255, 255, 0.15);
+
+  /* フォント (英数字は同梱のフォント、日本語は端末に入っているゴシック体) */
+  --font-body: 'Montserrat', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  /* 英語の見出し (Christmas Bingo / Amidakuji) */
+  --font-title: 'Cinzel', 'Times New Roman', serif;
 }
 
 /*
@@ -90,8 +95,17 @@ body {
   margin: 0;
   background: linear-gradient(135deg, var(--color-bg-start), var(--color-bg-end));
   color: white;
-  font-family: 'Arial Rounded MT Bold', 'Helvetica Rounded', Arial, sans-serif;
+  font-family: var(--font-body);
+  font-weight: 500;
   overflow: hidden;
+}
+
+/* ボタンや入力欄は、そのままだとブラウザ標準のフォント (Arial など) になるので、本文と揃える */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 </style>
 

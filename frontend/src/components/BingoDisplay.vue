@@ -42,8 +42,11 @@ const shouldAnimate = () => !props.isSpinning && props.currentNumber !== null
 }
 
 .number-display {
-    font-size: 26rem;
+    /* Montserrat は字幅が広いので、円からはみ出さない大きさにする */
+    font-size: 20rem;
     font-weight: bold;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
     color: var(--color-red);
 }
 
