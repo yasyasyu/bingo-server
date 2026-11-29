@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub struct BingoStateResponse {
     /// これまでの抽選履歴 (古い順)
     pub history: Vec<u8>,
+    /// 数字の最大値 (1〜max_number を抽選する)。画面の数字表に使う
+    pub max_number: usize,
     /// シード (ゲストに見せる、入力した数字列。例: "123, 456, 789")
     pub seed: String,
     /// 内部で乱数の初期化に使うハッシュ (SHA-256、16 進数 64 桁)。確認用
@@ -98,6 +100,7 @@ pub async fn get_bingo(State(state): State<AppState>) -> Json<BingoStateResponse
     let game = state.game.lock().unwrap();
     Json(BingoStateResponse {
         history: game.history.clone(),
+        max_number: game.max(),
         seed: state.seed.display_text(),
         seed_hash: state.seed.to_hex(),
     })
@@ -129,6 +132,7 @@ pub async fn reset_game(State(state): State<AppState>) -> Json<BingoStateRespons
     state.save_bingo(&game);
     Json(BingoStateResponse {
         history: game.history.clone(),
+        max_number: game.max(),
         seed: state.seed.display_text(),
         seed_hash: state.seed.to_hex(),
     })

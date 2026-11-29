@@ -76,6 +76,7 @@ curl http://localhost:3000/api/health
 ```json
 {
   "history": [5, 12, 42],
+  "max_number": 75,
   "seed": "20261224, 007, 0, 123",
   "seed_hash": "935449bcd55ed8c359cacec00897f1fba93bc5666e7bb813a75c1836646ad730"
 }
@@ -84,6 +85,7 @@ curl http://localhost:3000/api/health
 | フィールド | 型 | 説明 |
 | :--- | :--- | :--- |
 | `history` | `array<integer>` | これまでに抽選された数字のリスト(古い順) |
+| `max_number` | `integer` | 数字の最大値（`config.toml` の `bingo.max_number`。1〜この数を抽選する）。画面の数字表に使う |
 | `seed` | `string` | シード。ゲストに見せる、`seeds.txt` に書いた数字列（書いたとおり、`, ` 区切り）。数が無いときは `なし` |
 | `seed_hash` | `string` | 内部で乱数の初期化に使うハッシュ（SHA-256、16 進数 64 桁）。確認用 |
 
@@ -132,9 +134,12 @@ curl -X POST http://localhost:3000/api/bingo/draw
 
 > 乱数は最初のシードに戻るため、リセット後は毎回**同じ並び**で番号が出ます。並びを変えたい場合は、`seeds.txt` の中身を変えてからサーバーを再起動してください。
 
+`GET /api/bingo` と同じ形で返します。
+
 ```json
 {
   "history": [],
+  "max_number": 75,
   "seed": "20261224, 007, 0, 123",
   "seed_hash": "935449bcd55ed8c359cacec00897f1fba93bc5666e7bb813a75c1836646ad730"
 }

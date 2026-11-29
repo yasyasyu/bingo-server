@@ -4,6 +4,8 @@ import { request } from './http'
 export interface BingoState {
     /** これまでの抽選履歴 (古い順) */
     history: number[]
+    /** 数字の最大値 (1〜max_number を抽選する)。古いバックエンドでは無い */
+    max_number?: number
     /** シード (ゲストに見せる、入力した数字列。例: "123, 456, 789") */
     seed: string
     /** 内部で乱数の初期化に使うハッシュ (16 進数 64 桁)。確認用 */

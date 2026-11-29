@@ -52,6 +52,19 @@ async fn draw_updates_history_and_state() {
 
     let (_, state) = send(&app, "GET", "/api/bingo", None).await;
     assert_eq!(state["history"], json!([n]));
+    // 画面の数字表のために、数字の最大値も返す
+    assert_eq!(state["max_number"], json!(75));
+}
+
+#[tokio::test]
+async fn bingo_state_has_configured_max_number() {
+    let mut config = Config::default();
+    config.bingo.max_number = 30;
+    let app = build_router(AppState::new(&config, Seed::from_value(1)));
+    let (_, state) = send(&app, "GET", "/api/bingo", None).await;
+    assert_eq!(state["max_number"], json!(30));
+    let (_, reset) = send(&app, "POST", "/api/bingo/reset", None).await;
+    assert_eq!(reset["max_number"], json!(30));
 }
 
 #[tokio::test]

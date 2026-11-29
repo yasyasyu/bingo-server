@@ -11,6 +11,8 @@ const history = ref<number[]>([])
 const isSpinning = ref(false)
 const seed = ref<string | null>(null)
 const isSoundEnabled = ref(true)
+// 数字の最大値 (config.toml の bingo.max_number)。サーバーから受け取るまでは 75
+const maxNumber = ref(75)
 
 const INITIAL_TEXT = 'Merry Christmas!'
 
@@ -32,6 +34,7 @@ export function useBingoGame() {
             if (isSpinning.value) return
             seed.value = data.seed
             history.value = data.history
+            maxNumber.value = data.max_number ?? Math.max(maxNumber.value, ...data.history)
             const last = data.history[data.history.length - 1] ?? null
             currentNumber.value = last
             displayText.value = last ?? INITIAL_TEXT
@@ -46,6 +49,7 @@ export function useBingoGame() {
         try {
             const data = await bingoApi.reset()
             seed.value = data.seed
+            maxNumber.value = data.max_number ?? maxNumber.value
             currentNumber.value = null
             displayText.value = INITIAL_TEXT
             history.value = []
@@ -95,7 +99,7 @@ export function useBingoGame() {
                 // ランダムな数字を表示（履歴にない数字のみ）
                 let randomNum
                 do {
-                    randomNum = Math.floor(Math.random() * 75) + 1
+                    randomNum = Math.floor(Math.random() * maxNumber.value) + 1
                 } while (history.value.includes(randomNum))
                 displayText.value = randomNum
                 if (isSoundEnabled.value) {
@@ -132,6 +136,7 @@ export function useBingoGame() {
         spin,
         resetGame,
         restoreState,
-        isSoundEnabled
+        isSoundEnabled,
+        maxNumber
     }
 }
