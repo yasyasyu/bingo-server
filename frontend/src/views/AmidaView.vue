@@ -5,6 +5,7 @@ import { useAmida, useAmidaAutoRefresh } from '../composables/useAmida'
 import { useAmidaGame } from '../composables/useAmidaGame'
 import AmidaSetup from '../components/AmidaSetup.vue'
 import AmidaBoard from '../components/AmidaBoard.vue'
+import FitStage from '../components/FitStage.vue'
 import { useNotice } from '../composables/useNotice'
 
 const router = useRouter()
@@ -20,6 +21,10 @@ const {
     calculatePrizes
 } = useAmidaGame()
 const { notify } = useNotice()
+
+// 設定画面はこの大きさで作り、実際の画面 (プロジェクターなど) に合わせて拡大・縮小する
+const STAGE_WIDTH = 1920
+const STAGE_HEIGHT = 1020
 
 // Setup Mode State
 const inputItems = ref<string[]>([])
@@ -100,23 +105,29 @@ const updatePrizes = async () => {
 
 <template>
     <div class="amida-container">
-        <h1 class="title deco-title" v-if="route.path === '/amida'">Amidakuji</h1>
-
         <!-- スマホなど狭い画面では、スマホ用の入力ページへ案内する -->
         <RouterLink v-if="route.path === '/amida'" to="/entry" class="mobile-entry-link">
             スマホで名前を入力する場合はこちら
         </RouterLink>
 
-        <!-- 設定を読み込むまでは入力欄を出さない (景品数はサーバーの設定で決まる) -->
-        <div v-if="prizeCount === 0" class="status-message">
-            {{ isLoading ? '読み込み中…' : `設定を読み込めませんでした: ${error ?? '不明なエラー'}` }}
-        </div>
+        <!-- Setup Mode (画面の大きさに合わせて拡大・縮小する) -->
+        <FitStage v-if="route.path === '/amida'" :width="STAGE_WIDTH" :height="STAGE_HEIGHT">
+            <div class="setup-stage">
+                <h1 class="title deco-title">Amidakuji</h1>
 
-        <!-- Setup Mode -->
-        <AmidaSetup v-else-if="route.path === '/amida'" v-model:items="inputItems" :is-loading="isLoading"
-            @save-guest="saveGuest" @start="handleSubmit" />
+                <!-- 設定を読み込むまでは入力欄を出さない (景品数はサーバーの設定で決まる) -->
+                <div v-if="prizeCount === 0" class="status-message">
+                    {{ isLoading ? '読み込み中…' : `設定を読み込めませんでした: ${error ?? '不明なエラー'}` }}
+                </div>
+                <AmidaSetup v-else v-model:items="inputItems" :is-loading="isLoading" @save-guest="saveGuest"
+                    @start="handleSubmit" />
+            </div>
+        </FitStage>
 
         <!-- Game Mode -->
+        <div v-else-if="prizeCount === 0" class="status-message">
+            {{ isLoading ? '読み込み中…' : `設定を読み込めませんでした: ${error ?? '不明なエラー'}` }}
+        </div>
         <AmidaBoard v-else :horizontal-lines="horizontalLines" :bottom-prizes="bottomPrizes" />
 
         <!-- ゲストに見せるのは、seeds.txt に書いた数字列 (内部のハッシュではない) -->
@@ -134,6 +145,16 @@ const updatePrizes = async () => {
     width: 100%;
     position: relative;
     z-index: 1;
+}
+
+.setup-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
 }
 
 .title {

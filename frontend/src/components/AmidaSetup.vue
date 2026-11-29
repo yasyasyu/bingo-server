@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { getLabel } from '../utils/label'
 
 const props = defineProps<{
@@ -35,6 +35,16 @@ const handleBlur = (index: number) => {
     }
 }
 
+// 1行に並べる最大の人数。多いときは何行かに分けて、各行の人数をそろえる (例: 11人 → 4・4・3)
+const MAX_COLUMNS = 5
+// 1人分の欄の幅の上限 (人数が少ないときに、欄が横に長くなりすぎないように)
+const MAX_ITEM_WIDTH = 340
+const columns = computed(() => {
+    const n = Math.max(1, inputItems.value.length)
+    const rows = Math.ceil(n / MAX_COLUMNS)
+    return Math.ceil(n / rows)
+})
+
 const handleStart = () => {
     emit('update:items', inputItems.value)
     emit('start')
@@ -44,7 +54,10 @@ const handleStart = () => {
 <template>
     <div class="setup-panel">
         <p class="description">誰がどのプレゼントを手にするのでしょうか？</p>
-        <div class="inputs-container-grid">
+        <div class="inputs-container-grid" :style="{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            maxWidth: `${columns * MAX_ITEM_WIDTH}px`,
+        }">
             <div v-for="(_, index) in inputItems" :key="index" class="input-group">
                 <label>{{ getLabel(index) }}</label>
                 <input v-model="inputItems[index]" placeholder="Name..." @focus="handleFocus(index)"
@@ -74,44 +87,40 @@ const handleStart = () => {
     margin: 20px 0 40px 0;
 }
 
+/* 「A [名前]」を何行かに並べる (名前が途中で切れないように、1人分の欄を広くとる) */
 .inputs-container-grid {
-    display: flex;
-    overflow-wrap: anywhere;
-    gap: 50px;
-    margin-bottom: 50px;
-    width: 100%;
-}
-
-.inputs-row {
-    display: flex;
-    justify-content: center;
-    gap: 50px;
+    display: grid;
+    column-gap: 36px;
+    row-gap: 22px;
+    margin: 0 auto 50px;
     width: 100%;
 }
 
 .input-group {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 15px;
-    flex: 1;
+    gap: 14px;
+    min-width: 0;
 }
 
 .input-group label {
+    flex: none;
+    width: 1.3em;
     font-weight: bold;
     font-size: 2.5rem;
     color: var(--color-gold);
 }
 
 .input-group input {
-    padding: 10px 10px;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 10px 14px;
     border-radius: 10px;
     border: none;
-    width: 100%;
-    max-width: 260px;
-    height: 70px;
+    height: 66px;
     text-align: center;
-    font-size: 1.5rem;
+    font-size: 1.6rem;
 }
 
 .start-btn {
