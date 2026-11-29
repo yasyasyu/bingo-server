@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { useDrawShortcuts, MOUSE_FORWARD_BUTTON } from './useDrawShortcuts'
+import { useDrawShortcuts, MOUSE_BACK_BUTTON, MOUSE_FORWARD_BUTTON } from './useDrawShortcuts'
 
 const mountWith = (onDraw: () => void) =>
     mount(defineComponent({
@@ -11,8 +11,8 @@ const mountWith = (onDraw: () => void) =>
         },
     }), { attachTo: document.body })
 
-const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}) => {
-    const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init })
+const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}, type = 'keydown') => {
+    const e = new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...init })
     target.dispatchEvent(e)
     return e
 }
@@ -52,16 +52,43 @@ describe('useDrawShortcuts', () => {
         expect(onDraw).not.toHaveBeenCalled()
     })
 
-    it('ボタンにフォーカスがあるときのスペース・Enter はボタンの操作に任せる', () => {
+    it('ボタンにフォーカスがあっても、スペースは抽選し、ボタンは押されない', () => {
         const onDraw = vi.fn()
         wrapper = mountWith(onDraw)
         const button = wrapper.find('.btn').element
-        key(button, ' ')
-        key(button, 'Enter')
-        expect(onDraw).not.toHaveBeenCalled()
-        // PageDown は抽選する
-        key(button, 'PageDown')
+        const down = key(button, ' ')
+        const up = key(button, ' ', {}, 'keyup')
         expect(onDraw).toHaveBeenCalledTimes(1)
+        // ボタンが押されないように、押したときも離したときも止める
+        expect(down.defaultPrevented).toBe(true)
+        expect(up.defaultPrevented).toBe(true)
+        // PageDown も抽選する
+        key(button, 'PageDown')
+        expect(onDraw).toHaveBeenCalledTimes(2)
+    })
+
+    it('ボタンにフォーカスがあるときの Enter は、ボタンの操作に任せる', () => {
+        const onDraw = vi.fn()
+        wrapper = mountWith(onDraw)
+        const e = key(wrapper.find('.btn').element, 'Enter')
+        expect(onDraw).not.toHaveBeenCalled()
+        expect(e.defaultPrevented).toBe(false)
+    })
+
+    it('スペースを押しっぱなしにしても、1回しか抽選しない', () => {
+        const onDraw = vi.fn()
+        wrapper = mountWith(onDraw)
+        key(document.body, ' ')
+        const held = key(document.body, ' ', { repeat: true })
+        expect(onDraw).toHaveBeenCalledTimes(1)
+        expect(held.defaultPrevented).toBe(true)
+    })
+
+    it('入力欄では、スペースを離したときも止めない', () => {
+        const onDraw = vi.fn()
+        wrapper = mountWith(onDraw)
+        const up = key(wrapper.find('.name').element, ' ', {}, 'keyup')
+        expect(up.defaultPrevented).toBe(false)
     })
 
     it('マウスの「進む」ボタンで抽選し、ブラウザの「進む」を止める', () => {
@@ -74,6 +101,24 @@ describe('useDrawShortcuts', () => {
         expect(onDraw).toHaveBeenCalledTimes(1)
         expect(down.defaultPrevented).toBe(true)
         expect(up.defaultPrevented).toBe(true)
+    })
+
+    it('マウスの「戻る」ボタンは何もしない (ブラウザの「戻る」も止める)', () => {
+        const onDraw = vi.fn()
+        wrapper = mountWith(onDraw)
+        const events = ['mousedown', 'mouseup', 'auxclick'].map(type =>
+            new MouseEvent(type, { button: MOUSE_BACK_BUTTON, bubbles: true, cancelable: true }))
+        for (const e of events) document.body.dispatchEvent(e)
+        expect(onDraw).not.toHaveBeenCalled()
+        expect(events.map(e => e.defaultPrevented)).toEqual([true, true, true])
+    })
+
+    it('「戻る」が割り当てられたキー (BrowserBack) も何もしない', () => {
+        const onDraw = vi.fn()
+        wrapper = mountWith(onDraw)
+        const e = key(document.body, 'BrowserBack')
+        expect(onDraw).not.toHaveBeenCalled()
+        expect(e.defaultPrevented).toBe(true)
     })
 
     it('ほかのマウスボタンでは抽選しない', () => {
