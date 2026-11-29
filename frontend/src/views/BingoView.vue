@@ -6,6 +6,13 @@ import BingoDisplay from '../components/BingoDisplay.vue'
 import BingoControls from '../components/BingoControls.vue'
 import BingoHistory from '../components/BingoHistory.vue'
 import AmidaNameInputs from '../components/AmidaNameInputs.vue'
+import FitStage from '../components/FitStage.vue'
+import { useDrawShortcuts } from '../composables/useDrawShortcuts'
+
+// この大きさで画面を作り、実際の画面 (プロジェクターなど) に合わせて拡大・縮小する
+// (1920×1080 の画面から、上のナビゲーションバーを除いた大きさ)
+const STAGE_WIDTH = 1920
+const STAGE_HEIGHT = 1020
 
 const {
     currentNumber,
@@ -16,8 +23,12 @@ const {
     spin,
     resetGame,
     restoreState,
-    isSoundEnabled
+    isSoundEnabled,
+    maxNumber
 } = useBingoGame()
+
+// スペース・Enter・PageDown・→・マウスの「進む」ボタンでも抽選できる
+useDrawShortcuts(() => spin())
 
 const { items, prizeCount, isLoading: isAmidaLoading, error: amidaError, fetchAmida, refreshAmida, updateGuest } = useAmida()
 const showAmidaSettings = ref(false)
@@ -47,6 +58,7 @@ const rightIndices = computed(() =>
 </script>
 
 <template>
+    <FitStage :width="STAGE_WIDTH" :height="STAGE_HEIGHT">
     <div class="bingo-view">
         <button class="settings-toggle" @click="showAmidaSettings = !showAmidaSettings">
             {{ showAmidaSettings ? 'Hide Settings' : 'Show Settings' }}
@@ -74,13 +86,14 @@ const rightIndices = computed(() =>
         </div>
 
         <div class="bottom-section">
-            <BingoHistory :history="history" style="margin: auto;" />
+            <BingoHistory :history="history" :max-number="maxNumber" style="margin: auto;" />
             <BingoControls :is-spinning="isSpinning" v-model:is-sound-enabled="isSoundEnabled" @reset="resetGame" />
         </div>
 
         <!-- ゲストに見せるのは、seeds.txt に書いた数字列 (内部のハッシュではない) -->
         <div v-if="seed" class="seed-display">Seed: {{ seed }}</div>
     </div>
+    </FitStage>
 </template>
 
 <style scoped>
@@ -92,7 +105,8 @@ const rightIndices = computed(() =>
     width: 100%;
     position: relative;
     z-index: 1;
-    padding-top: 20px;
+    padding-top: 16px;
+    box-sizing: border-box;
 }
 
 .settings-toggle {
@@ -120,7 +134,7 @@ const rightIndices = computed(() =>
     color: var(--color-gold);
     /* Gold */
     text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
-    margin-bottom: 20px;
+    margin-bottom: 12px;
     font-family: var(--font-title);
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -139,8 +153,13 @@ const rightIndices = computed(() =>
     width: 310px;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    /* safe: 入りきらないときは上から並べる (center のままだと先頭の A がスクロールしても見えなくなる) */
+    justify-content: safe center;
     padding: 25px;
+    box-sizing: border-box;
+    /* 数字の丸と同じ高さまで。人数が多いときはパネルの中でスクロールする */
+    max-height: 500px;
+    overflow-y: auto;
     background: var(--color-panel);
     border: 1px solid var(--color-panel-border);
     border-radius: 15px;
@@ -176,7 +195,7 @@ const rightIndices = computed(() =>
     color: rgba(255, 255, 255, 0.85);
     text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.4);
     font-variant-numeric: tabular-nums;
-    max-width: 40vw;
+    max-width: 340px;
     text-align: right;
     overflow-wrap: anywhere;
 }
