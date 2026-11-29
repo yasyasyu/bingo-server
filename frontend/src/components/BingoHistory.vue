@@ -3,17 +3,18 @@ import { computed } from 'vue'
 import { boardLayout } from '../utils/bingoBoard'
 
 /**
- * 1〜maxNumber の数字表
+ * これまでに出た数字 (出た順)
  *
- * 出た数字を白く、最後に出た数字を赤く表示する。
- * 数字が増えても大きさが変わらないので、画面からはみ出さない。
+ * 枠の大きさは、最初から maxNumber 個がちょうど入る大きさにしておく。
+ * 数字が増えても枠の大きさが変わらないので、全部出し切っても画面からはみ出さない。
+ * 最後に出た数字は赤く表示する。
  */
 const props = defineProps<{
     history: number[]
     maxNumber: number
 }>()
 
-// 数字表を置ける広さ (BingoView の 1920×1020 の画面で、数字の丸の下に収まる大きさ)
+// 数字を並べられる広さ (BingoView の 1920×1020 の画面で、数字の丸の下に収まる大きさ)
 const AREA_WIDTH = 1200
 const AREA_HEIGHT = 330
 const MAX_CELL = 84
@@ -22,22 +23,23 @@ const GAP = 6
 
 const layout = computed(() => boardLayout(props.maxNumber, AREA_WIDTH, AREA_HEIGHT, MAX_CELL))
 const itemSize = computed(() => layout.value.cell - GAP)
-const numbers = computed(() => Array.from({ length: props.maxNumber }, (_, i) => i + 1))
-const drawn = computed(() => new Set(props.history))
-const latest = computed(() => props.history[props.history.length - 1] ?? null)
+// maxNumber 個がちょうど入る枠の大きさ
+const listWidth = computed(() => layout.value.columns * layout.value.cell - GAP)
+const listHeight = computed(() => layout.value.rows * layout.value.cell - GAP)
 </script>
 
 <template>
     <div class="history">
         <h3>History <span class="count">{{ history.length }} / {{ maxNumber }}</span></h3>
         <div class="history-list" :style="{
-            gridTemplateColumns: `repeat(${layout.columns}, ${itemSize}px)`,
-            gridAutoRows: `${itemSize}px`,
+            width: `${listWidth}px`,
+            height: `${listHeight}px`,
             gap: `${GAP}px`,
             fontSize: `${Math.round(itemSize * 0.48)}px`,
         }">
-            <span v-for="n in numbers" :key="n" class="history-item"
-                :class="{ drawn: drawn.has(n), latest: n === latest }">{{ n }}</span>
+            <span v-for="(num, i) in history" :key="num" class="history-item"
+                :class="{ latest: i === history.length - 1 }"
+                :style="{ width: `${itemSize}px`, height: `${itemSize}px` }">{{ num }}</span>
         </div>
     </div>
 </template>
@@ -64,9 +66,11 @@ const latest = computed(() => props.history[props.history.length - 1] ?? null)
     font-variant-numeric: tabular-nums;
 }
 
+/* 出た順に左上から並べる */
 .history-list {
-    display: grid;
-    justify-content: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
 }
 
 .history-item {
@@ -76,16 +80,10 @@ const latest = computed(() => props.history[props.history.length - 1] ?? null)
     justify-content: center;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
-    /* まだ出ていない数字は薄く */
-    background: rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.45);
-    transition: background 0.4s, color 0.4s, transform 0.4s;
-}
-
-.history-item.drawn {
     background: white;
     color: var(--color-on-gold);
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+    transition: background 0.4s, color 0.4s, transform 0.4s;
 }
 
 /* 最後に出た数字 */

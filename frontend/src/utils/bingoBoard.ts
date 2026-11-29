@@ -1,4 +1,4 @@
-/** 数字表の並べ方 */
+/** 数字を並べる枠の形 */
 export interface BoardLayout {
     /** 列の数 */
     columns: number
@@ -9,10 +9,10 @@ export interface BoardLayout {
 }
 
 /**
- * 1〜count の数字表を、width × height の中に並べるときの列数とマスの大きさを決める
+ * count 個の数字を、width × height の中に並べるときの列数とマスの大きさを決める
  *
  * マスができるだけ大きくなる列数を選ぶ。列数は 5 の倍数 (5, 10, 15, …) にして、
- * 何番がどこにあるか探しやすくする (75 個なら 15 列 × 5 行)。
+ * いくつ出たか数えやすくする (75 個なら 15 列 × 5 行)。
  * 15 個以下なら1行に並べる。同じ大きさなら、行の少ないほう → 列の少ないほうを選ぶ。
  */
 export function boardLayout(count: number, width: number, height: number, maxCell: number): BoardLayout {
