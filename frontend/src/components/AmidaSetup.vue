@@ -53,7 +53,7 @@ const handleStart = () => {
 
 <template>
     <div class="setup-panel">
-        <p class="description">誰がどのプレゼントを手にするのでしょうか？</p>
+        <p class="description">あなたには、何が来る！？</p>
         <div class="inputs-container-grid" :style="{
             gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
             maxWidth: `${columns * MAX_ITEM_WIDTH}px`,
